@@ -1,36 +1,35 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Sparkles, Target } from 'lucide-react'
+import { Sparkles } from 'lucide-react'
 
 import {
   Sidebar,
   ToastMessage,
   Topbar,
-  ProgressBar,
 } from './components.jsx'
 
 import {
-  createActivityEntry,
   initialData,
   normalizeData,
+  getDateKey,
 } from './data.js'
 
-import {
-  DashboardPage,
-  ApplicationsPage,
-  InterviewsPage,
-  ResumePage,
-  SettingsPage,
-} from './pages.jsx'
-
+import DashboardPage from './DashboardPage.jsx'
+import RoadmapPage from './RoadmapPage.jsx'
 import DsaPage from './DsaPage.jsx'
 import SkillsPage from './SkillsPage.jsx'
-import RoadmapPage from './RoadmapPage.jsx'
+import ApplicationsPage from './ApplicationsPage.jsx'
+import InterviewsPage from './InterviewsPage.jsx'
+import ResumePage from './ResumePage.jsx'
+import SettingsPage from './SettingsPage.jsx'
 
 import {
   getCurrentUser,
   getDsaProblems,
   getSkills,
-  getRoadmapTasks,
+  getApplications,
+  getSettings,
+  getActivities,
+  createActivity,
 } from './services/api.js'
 
 import Auth from './Auth.jsx'
@@ -39,7 +38,10 @@ import './App.css'
 const STORAGE_KEY = 'placementpath-data-v1'
 
 
-// Load existing student data
+// ==========================================
+// LOAD EXISTING STUDENT DATA
+// ==========================================
+
 function loadData(userId) {
   try {
     const saved = window.localStorage.getItem(
@@ -54,16 +56,21 @@ function loadData(userId) {
       JSON.parse(saved),
       initialData
     )
-
   } catch (error) {
-    console.error('Unable to load saved data:', error)
+    console.error(
+      'Unable to load saved data:',
+      error
+    )
 
     return normalizeData(initialData, initialData)
   }
 }
 
 
-// Convert database DSA records to frontend format
+// ==========================================
+// FORMAT DATABASE RECORDS
+// ==========================================
+
 function formatDsaProblem(problem) {
   return {
     ...problem,
@@ -74,7 +81,6 @@ function formatDsaProblem(problem) {
 }
 
 
-// Convert database Skills records to frontend format
 function formatSkill(skill) {
   return {
     id: skill.id,
@@ -85,29 +91,36 @@ function formatSkill(skill) {
 }
 
 
-// Convert database Roadmap records to frontend format
-function formatRoadmapTask(task) {
+function formatActivity(activity) {
+  const timestamp = new Date(activity.created_at)
+
   return {
-    id: task.id,
-    title: task.title,
-    description: task.description || '',
-    week: `Week ${task.week_number}`,
-    week_number: task.week_number,
-    done: task.completed,
-    completed: task.completed,
-    due_date: task.due_date,
+    id: String(activity.id),
+    type: activity.activity_type,
+    label: activity.label,
+    date: getDateKey(timestamp),
+    timestamp: timestamp.toISOString(),
   }
 }
 
 
-// Authentication management
+// ==========================================
+// AUTHENTICATION MANAGEMENT
+// ==========================================
+
 function App() {
 
   const [user, setUser] = useState(null)
+
   const [token, setToken] = useState(null)
 
+  const [accountSettings, setAccountSettings] =
+    useState(null)
 
-  // Login
+  const [settingsLoadError, setSettingsLoadError] =
+    useState('')
+
+
   async function handleLogin(accessToken) {
 
     if (!accessToken) {
@@ -118,78 +131,144 @@ function App() {
       accessToken
     )
 
+    let settings = null
+
+    let loadError = ''
+
+    try {
+      settings = await getSettings(accessToken)
+
+    } catch (error) {
+
+      console.error(
+        'Unable to load account settings:',
+        error
+      )
+
+      loadError =
+        error.message ||
+        'Unable to load saved settings.'
+    }
+
+    setAccountSettings(settings)
+    setSettingsLoadError(loadError)
     setToken(accessToken)
     setUser(currentUser)
   }
 
 
-  // Logout
   function handleLogout() {
+
     setToken(null)
     setUser(null)
+    setAccountSettings(null)
+    setSettingsLoadError('')
   }
 
 
-  // Display authentication page
   if (!user || !token) {
+
     return <Auth onLogin={handleLogin} />
   }
 
 
-  // Display authenticated workspace
   return (
+
     <Workspace
       key={user.id ?? user.email}
       user={user}
       token={token}
+      accountSettings={accountSettings}
+      settingsLoadError={settingsLoadError}
       onLogout={handleLogout}
     />
+
   )
 }
 
 
-// Main student workspace
-function Workspace({ user, token, onLogout }) {
+// ==========================================
+// MAIN STUDENT WORKSPACE
+// ==========================================
+
+function Workspace({
+  user,
+  token,
+  accountSettings,
+  settingsLoadError,
+  onLogout,
+}) {
 
   const userId = user.id ?? user.email
 
   const storageKey = `${STORAGE_KEY}-${userId}`
 
 
-  // Existing local student data
+  // ==========================================
+  // INITIALIZE STUDENT PROFILE AND SETTINGS
+  // ==========================================
+
   const [data, setData] = useState(() => {
 
     const savedData = loadData(userId)
 
+    const databaseProfile =
+      accountSettings?.profile ?? user
+
+    const databasePreferences =
+      accountSettings?.preferences
+
     return {
+
       ...savedData,
 
       profile: {
+
         ...savedData.profile,
 
         name:
-          user.name ?? savedData.profile.name,
+          databaseProfile.name ?? '',
 
         email:
-          user.email ?? savedData.profile.email,
+          databaseProfile.email ?? '',
 
         college:
-          user.college ?? savedData.profile.college,
+          databaseProfile.college ?? '',
 
         graduationYear:
-          user.graduation_year ??
-          savedData.profile.graduationYear,
+          databaseProfile.graduation_year ?? '',
 
         targetRole:
-          user.target_role ??
-          savedData.profile.targetRole,
+          databaseProfile.target_role ?? '',
+
+        theme:
+          databasePreferences?.theme ??
+          savedData.profile.theme ??
+          'Light',
+      },
+
+      preferences: {
+
+        ...savedData.preferences,
+
+        ...(databasePreferences || {}),
+
+        dailyDsaGoal:
+          databasePreferences?.daily_dsa_goal ??
+          savedData.preferences?.dailyDsaGoal ??
+          2,
+
+        weeklyReminders:
+          databasePreferences?.weekly_summary ??
+          savedData.preferences?.weeklyReminders ??
+          false,
       },
     }
   })
 
 
   // ==========================================
-  // DSA DATABASE STATE
+  // DATABASE DSA STATE
   // ==========================================
 
   const [databaseProblems, setDatabaseProblems] =
@@ -206,7 +285,7 @@ function Workspace({ user, token, onLogout }) {
 
 
   // ==========================================
-  // SKILLS DATABASE STATE
+  // DATABASE SKILLS STATE
   // ==========================================
 
   const [databaseSkills, setDatabaseSkills] =
@@ -223,24 +302,57 @@ function Workspace({ user, token, onLogout }) {
 
 
   // ==========================================
-  // ROADMAP DATABASE STATE
+  // DATABASE APPLICATIONS STATE
   // ==========================================
 
-  const [databaseRoadmap, setDatabaseRoadmap] =
-    useState([])
+  const [
+    databaseApplications,
+    setDatabaseApplications,
+  ] = useState([])
 
-  const [roadmapLoading, setRoadmapLoading] =
-    useState(true)
+  const [
+    applicationsLoading,
+    setApplicationsLoading,
+  ] = useState(true)
 
-  const [roadmapError, setRoadmapError] =
-    useState('')
+  const [
+    applicationsError,
+    setApplicationsError,
+  ] = useState('')
 
-  const [roadmapRefresh, setRoadmapRefresh] =
-    useState(0)
+  const [
+    applicationsRefresh,
+    setApplicationsRefresh,
+  ] = useState(0)
 
 
   // ==========================================
-  // APPLICATION STATE
+  // DATABASE ACTIVITY HISTORY STATE
+  // ==========================================
+
+  const [
+    databaseActivities,
+    setDatabaseActivities,
+  ] = useState([])
+
+  const [
+    activitiesLoading,
+    setActivitiesLoading,
+  ] = useState(true)
+
+  const [
+    activitiesError,
+    setActivitiesError,
+  ] = useState('')
+
+  const [
+    activitiesRefresh,
+    setActivitiesRefresh,
+  ] = useState(0)
+
+
+  // ==========================================
+  // APPLICATION INTERFACE STATE
   // ==========================================
 
   const [page, setPage] =
@@ -256,7 +368,10 @@ function Workspace({ user, token, onLogout }) {
     useState(null)
 
 
-  // Notification management
+  // ==========================================
+  // NOTIFICATION MANAGEMENT
+  // ==========================================
+
   const notify = useCallback(
     (message, type = 'success') => {
 
@@ -271,7 +386,27 @@ function Workspace({ user, token, onLogout }) {
   )
 
 
-  // Refresh DSA records
+  // ==========================================
+  // SETTINGS LOAD WARNING
+  // ==========================================
+
+  useEffect(() => {
+
+    if (settingsLoadError) {
+
+      notify(
+        'Unable to load saved preferences. You can retry from Settings.',
+        'error'
+      )
+    }
+
+  }, [settingsLoadError, notify])
+
+
+  // ==========================================
+  // REFRESH DATABASE RECORDS
+  // ==========================================
+
   const refreshDsaProblems = useCallback(() => {
 
     setDsaRefresh((current) => current + 1)
@@ -279,7 +414,6 @@ function Workspace({ user, token, onLogout }) {
   }, [])
 
 
-  // Refresh Skills records
   const refreshSkills = useCallback(() => {
 
     setSkillsRefresh((current) => current + 1)
@@ -287,16 +421,26 @@ function Workspace({ user, token, onLogout }) {
   }, [])
 
 
-  // Refresh Roadmap records
-  const refreshRoadmap = useCallback(() => {
+  const refreshApplications = useCallback(() => {
 
-    setRoadmapRefresh((current) => current + 1)
+    setApplicationsRefresh(
+      (current) => current + 1
+    )
+
+  }, [])
+
+
+  const refreshActivities = useCallback(() => {
+
+    setActivitiesRefresh(
+      (current) => current + 1
+    )
 
   }, [])
 
 
   // ==========================================
-  // FETCH DSA PROBLEMS
+  // LOAD DSA PROBLEMS
   // ==========================================
 
   useEffect(() => {
@@ -313,12 +457,14 @@ function Workspace({ user, token, onLogout }) {
         const result = await getDsaProblems(token)
 
         if (!Array.isArray(result)) {
+
           throw new Error(
             'Unexpected DSA response from backend.'
           )
         }
 
         if (active) {
+
           setDatabaseProblems(
             result.map(formatDsaProblem)
           )
@@ -334,21 +480,21 @@ function Workspace({ user, token, onLogout }) {
             'Unable to load DSA statistics.',
             'error'
           )
-
         }
 
       } finally {
 
         if (active) {
+
           setDsaLoading(false)
         }
-
       }
     }
 
     loadDsaProblems()
 
     return () => {
+
       active = false
     }
 
@@ -356,7 +502,7 @@ function Workspace({ user, token, onLogout }) {
 
 
   // ==========================================
-  // FETCH SKILLS
+  // LOAD SKILLS
   // ==========================================
 
   useEffect(() => {
@@ -373,12 +519,14 @@ function Workspace({ user, token, onLogout }) {
         const result = await getSkills(token)
 
         if (!Array.isArray(result)) {
+
           throw new Error(
             'Unexpected Skills response from backend.'
           )
         }
 
         if (active) {
+
           setDatabaseSkills(
             result.map(formatSkill)
           )
@@ -394,21 +542,21 @@ function Workspace({ user, token, onLogout }) {
             'Unable to load Skills statistics.',
             'error'
           )
-
         }
 
       } finally {
 
         if (active) {
+
           setSkillsLoading(false)
         }
-
       }
     }
 
     loadSkills()
 
     return () => {
+
       active = false
     }
 
@@ -416,69 +564,131 @@ function Workspace({ user, token, onLogout }) {
 
 
   // ==========================================
-  // FETCH LEARNING ROADMAP
+  // LOAD JOB APPLICATIONS
   // ==========================================
 
   useEffect(() => {
 
     let active = true
 
-    async function loadRoadmapTasks() {
+    async function loadApplications() {
 
-      setRoadmapLoading(true)
-      setRoadmapError('')
+      setApplicationsLoading(true)
+      setApplicationsError('')
 
       try {
 
-        const result = await getRoadmapTasks(token)
+        const result = await getApplications(token)
 
         if (!Array.isArray(result)) {
+
           throw new Error(
-            'Unexpected Roadmap response from backend.'
+            'Unexpected applications response from backend.'
           )
         }
 
         if (active) {
 
-          setDatabaseRoadmap(
-            result.map(formatRoadmapTask)
-          )
-
+          setDatabaseApplications(result)
         }
 
       } catch (error) {
 
         if (active) {
 
-          setRoadmapError(error.message)
+          setApplicationsError(error.message)
 
           notify(
-            'Unable to load Roadmap statistics.',
+            'Unable to load application statistics.',
             'error'
           )
-
         }
 
       } finally {
 
         if (active) {
-          setRoadmapLoading(false)
-        }
 
+          setApplicationsLoading(false)
+        }
       }
     }
 
-    loadRoadmapTasks()
+    loadApplications()
 
     return () => {
+
       active = false
     }
 
-  }, [token, roadmapRefresh, notify])
+  }, [token, applicationsRefresh, notify])
 
 
   // ==========================================
-  // LOCAL STORAGE MANAGEMENT
+  // LOAD ACTIVITY HISTORY
+  // ==========================================
+
+  useEffect(() => {
+
+    let active = true
+
+    async function loadActivities() {
+
+      setActivitiesError('')
+
+      try {
+
+        const result = await getActivities(token)
+
+        if (!Array.isArray(result)) {
+
+          throw new Error(
+            'Unexpected activity response from backend.'
+          )
+        }
+
+        if (active) {
+
+          setDatabaseActivities(
+            result.map(formatActivity)
+          )
+        }
+
+      } catch (error) {
+
+        if (active) {
+
+          setActivitiesError(
+            error.message ||
+            'Unable to load activities.'
+          )
+
+          notify(
+            'Unable to load activity history.',
+            'error'
+          )
+        }
+
+      } finally {
+
+        if (active) {
+
+          setActivitiesLoading(false)
+        }
+      }
+    }
+
+    loadActivities()
+
+    return () => {
+
+      active = false
+    }
+
+  }, [token, activitiesRefresh, notify])
+
+
+  // ==========================================
+  // LOCAL STORAGE
   // ==========================================
 
   useEffect(() => {
@@ -496,13 +706,15 @@ function Workspace({ user, token, onLogout }) {
         'Unable to save PlacementPath data:',
         error
       )
-
     }
 
   }, [data, storageKey])
 
 
-  // Automatically dismiss notifications
+  // ==========================================
+  // AUTOMATICALLY DISMISS NOTIFICATIONS
+  // ==========================================
+
   useEffect(() => {
 
     if (!feedback) return undefined
@@ -518,7 +730,10 @@ function Workspace({ user, token, onLogout }) {
   }, [feedback])
 
 
-  // Keyboard shortcut for search
+  // ==========================================
+  // KEYBOARD SHORTCUT
+  // ==========================================
+
   useEffect(() => {
 
     function handleShortcut(event) {
@@ -533,7 +748,6 @@ function Workspace({ user, token, onLogout }) {
         document
           .querySelector('.topbar-search input')
           ?.focus()
-
       }
     }
 
@@ -548,13 +762,15 @@ function Workspace({ user, token, onLogout }) {
         'keydown',
         handleShortcut
       )
-
     }
 
   }, [])
 
 
-  // Update local student data
+  // ==========================================
+  // UPDATE LOCAL STUDENT DATA
+  // ==========================================
+
   const updateData = (key, value) => {
 
     setData((current) => ({
@@ -567,24 +783,51 @@ function Workspace({ user, token, onLogout }) {
           : value,
 
     }))
-
   }
 
 
-  // Record student activity
-  const recordActivity = (type, label) => {
+  // ==========================================
+  // RECORD STUDENT ACTIVITY IN DATABASE
+  // ==========================================
 
-    const entry = createActivityEntry(
-      type,
-      label
-    )
+  const recordActivity = async (type, label) => {
 
-    updateData('activityLog', (items) =>
+    try {
 
-      [entry, ...items].slice(0, 2000)
+      const activity = await createActivity(
+        token,
+        {
+          activity_type: type,
+          label: label,
+        }
+      )
 
-    )
+      const entry = formatActivity(activity)
 
+      setDatabaseActivities((current) => [
+
+        entry,
+
+        ...current.filter(
+          (item) => item.id !== entry.id
+        ),
+
+      ].slice(0, 2000))
+
+      refreshActivities()
+
+    } catch (error) {
+
+      console.error(
+        'Unable to record activity:',
+        error
+      )
+
+      notify(
+        'Your action was completed, but activity history could not be saved.',
+        'error'
+      )
+    }
   }
 
 
@@ -592,37 +835,18 @@ function Workspace({ user, token, onLogout }) {
   // DASHBOARD STATISTICS
   // ==========================================
 
-  // Calculate active applications
-  const activeApplications = data.applications.filter(
+  const activeApplications =
 
-    (application) =>
+    databaseApplications.filter(
 
-      ['Applied', 'Assessment', 'Interview'].includes(
-        application.status
-      )
+      (application) =>
 
-  ).length
+        ['Applied', 'Assessment', 'Interview']
+          .includes(application.status)
 
-
-  // Calculate completed roadmap tasks
-  const completedRoadmapTasks =
-    databaseRoadmap.filter(
-      (task) => task.done
     ).length
 
 
-  // Calculate roadmap percentage
-  const roadmapProgress = databaseRoadmap.length
-
-    ? Math.round(
-        completedRoadmapTasks /
-        databaseRoadmap.length * 100
-      )
-
-    : 0
-
-
-  // Combine database records with existing local data
   const dashboardData = {
 
     ...data,
@@ -631,21 +855,22 @@ function Workspace({ user, token, onLogout }) {
 
     skills: databaseSkills,
 
-    roadmap: {
+    applications: databaseApplications,
 
-      ...data.roadmap,
-
-      milestones: databaseRoadmap,
-
-    },
-
+    activityLog: databaseActivities,
   }
 
 
-  // Shared properties for all pages
+  // ==========================================
+  // SHARED PAGE PROPERTIES
+  // ==========================================
+
   const sharedProps = {
 
-    data,
+    data: {
+      ...data,
+      activityLog: databaseActivities,
+    },
 
     updateData,
 
@@ -663,12 +888,16 @@ function Workspace({ user, token, onLogout }) {
 
     refreshSkills,
 
-    refreshRoadmap,
+    refreshApplications,
 
+    refreshActivities,
   }
 
 
-  // Dashboard-specific properties
+  // ==========================================
+  // DASHBOARD PROPERTIES
+  // ==========================================
+
   const dashboardProps = {
 
     ...sharedProps,
@@ -683,254 +912,162 @@ function Workspace({ user, token, onLogout }) {
 
     skillsError,
 
-    roadmapLoading,
+    applicationsLoading,
 
-    roadmapError,
+    applicationsError,
 
+    activitiesLoading,
+
+    activitiesError,
   }
 
 
   // ==========================================
-  // DASHBOARD CONTENT
+  // DASHBOARD LOADING AND ERROR HANDLING
   // ==========================================
 
   const dashboardContent = (
 
     <>
 
-      {dsaLoading || skillsLoading ? (
+      {
 
-        <div
-          style={{
-            padding: '24px',
-            fontSize: '14px',
-          }}
-        >
+        dsaLoading ||
+        skillsLoading ||
+        applicationsLoading ||
+        activitiesLoading
 
-          Loading your placement statistics...
-
-        </div>
-
-      ) : dsaError || skillsError ? (
-
-        <div
-          className="panel"
-          style={{
-            padding: '24px',
-          }}
-        >
-
-          {dsaError && (
-
-            <p style={{ color: '#dc2626' }}>
-              Unable to retrieve DSA statistics:
-              {' '}{dsaError}
-            </p>
-
-          )}
-
-          {skillsError && (
-
-            <p style={{ color: '#dc2626' }}>
-              Unable to retrieve Skills statistics:
-              {' '}{skillsError}
-            </p>
-
-          )}
-
-          <button
-
-            type="button"
-
-            onClick={() => {
-
-              if (dsaError) {
-                refreshDsaProblems()
-              }
-
-              if (skillsError) {
-                refreshSkills()
-              }
-
-            }}
-
-            style={{
-              marginTop: '10px',
-              padding: '10px 18px',
-              background: '#6c4fc8',
-              color: 'white',
-              border: 'none',
-              borderRadius: '8px',
-              cursor: 'pointer',
-            }}
-
-          >
-
-            Try again
-
-          </button>
-
-        </div>
-
-      ) : (
-
-        <DashboardPage {...dashboardProps} />
-
-      )}
-
-
-      {/* Learning Roadmap Dashboard Card */}
-
-      <section
-        className="panel"
-        style={{
-          marginTop: '20px',
-          padding: '24px',
-        }}
-      >
-
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: '12px',
-            flexWrap: 'wrap',
-            marginBottom: '18px',
-          }}
-        >
+        ? (
 
           <div
             style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '10px',
+              padding: '16px',
+              marginBottom: '16px',
+              fontSize: '14px',
             }}
           >
 
-            <Target
-              size={22}
-              color="#7955cc"
-            />
-
-            <h2
-              style={{
-                fontSize: '18px',
-                margin: 0,
-              }}
-            >
-              Learning Roadmap
-            </h2>
+            Loading your latest placement statistics...
 
           </div>
 
-          <button
+        ) : (
 
-            type="button"
+          dsaError ||
+          skillsError ||
+          applicationsError ||
+          activitiesError
 
-            className="text-button"
+        ) ? (
 
-            onClick={() =>
-              setPage('Learning Roadmap')
-            }
-
+          <div
+            style={{
+              padding: '16px',
+              marginBottom: '16px',
+              color: '#dc2626',
+            }}
           >
-            View roadmap →
-          </button>
 
-        </div>
+            {dsaError && (
+
+              <p>
+
+                Unable to retrieve DSA statistics:
+                {' '}{dsaError}
+
+              </p>
+
+            )}
 
 
-        {roadmapLoading ? (
+            {skillsError && (
 
-          <p>Loading roadmap progress...</p>
+              <p>
 
-        ) : roadmapError ? (
+                Unable to retrieve Skills statistics:
+                {' '}{skillsError}
 
-          <>
+              </p>
 
-            <p style={{ color: '#dc2626' }}>
-              {roadmapError}
-            </p>
+            )}
+
+
+            {applicationsError && (
+
+              <p>
+
+                Unable to retrieve application statistics:
+                {' '}{applicationsError}
+
+              </p>
+
+            )}
+
+
+            {activitiesError && (
+
+              <p>
+
+                Unable to retrieve activity history:
+                {' '}{activitiesError}
+
+              </p>
+
+            )}
+
 
             <button
+
               type="button"
-              className="text-button"
-              onClick={refreshRoadmap}
+
+              onClick={() => {
+
+                if (dsaError) {
+
+                  refreshDsaProblems()
+                }
+
+                if (skillsError) {
+
+                  refreshSkills()
+                }
+
+                if (applicationsError) {
+
+                  refreshApplications()
+                }
+
+                if (activitiesError) {
+
+                  refreshActivities()
+                }
+              }}
+
+              style={{
+                marginTop: '10px',
+                padding: '8px 16px',
+                background: '#6c4fc8',
+                color: 'white',
+                border: 'none',
+                borderRadius: '8px',
+                cursor: 'pointer',
+              }}
+
             >
+
               Try again
+
             </button>
 
-          </>
+          </div>
 
         ) : (
 
-          <>
+          <DashboardPage {...dashboardProps} />
 
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                marginBottom: '12px',
-                gap: '12px',
-              }}
-            >
+        )
 
-              <span>
-
-                {completedRoadmapTasks} of{' '}
-                {databaseRoadmap.length} tasks completed
-
-              </span>
-
-              <strong
-                style={{
-                  color: '#7955cc',
-                  fontSize: '20px',
-                }}
-              >
-
-                {roadmapProgress}%
-
-              </strong>
-
-            </div>
-
-
-            <ProgressBar
-              value={roadmapProgress}
-            />
-
-
-            <p
-              style={{
-                marginTop: '14px',
-                fontSize: '13px',
-                opacity: 0.8,
-              }}
-            >
-
-              {databaseRoadmap.length === 0
-
-                ? 'Add your first weekly learning goal.'
-
-                : roadmapProgress === 100
-
-                  ? 'All learning goals completed!'
-
-                  : `${
-                      databaseRoadmap.length -
-                      completedRoadmapTasks
-                    } learning tasks remaining.`}
-
-            </p>
-
-          </>
-
-        )}
-
-      </section>
+      }
 
     </>
 
@@ -945,50 +1082,55 @@ function Workspace({ user, token, onLogout }) {
 
     Dashboard: dashboardContent,
 
-    'DSA Tracker': (
-      <DsaPage {...sharedProps} />
-    ),
+    'DSA Tracker':
 
-    Skills: (
-      <SkillsPage {...sharedProps} />
-    ),
+      <DsaPage {...sharedProps} />,
 
-    'Learning Roadmap': (
-      <RoadmapPage {...sharedProps} />
-    ),
+    Skills:
 
-    Applications: (
-      <ApplicationsPage {...sharedProps} />
-    ),
+      <SkillsPage {...sharedProps} />,
 
-    'Mock Interviews': (
-      <InterviewsPage {...sharedProps} />
-    ),
+    'Learning Roadmap':
 
-    'Resume & Portfolio': (
-      <ResumePage {...sharedProps} />
-    ),
+      <RoadmapPage {...sharedProps} />,
 
-    Settings: (
-      <SettingsPage {...sharedProps} />
-    ),
+    Applications:
 
+      <ApplicationsPage {...sharedProps} />,
+
+    'Mock Interviews':
+
+      <InterviewsPage {...sharedProps} />,
+
+    'Resume & Portfolio':
+
+      <ResumePage {...sharedProps} />,
+
+    Settings:
+
+      <SettingsPage {...sharedProps} />,
   }
 
 
   // ==========================================
-  // APPLICATION USER INTERFACE
+  // APPLICATION THEME
+  // ==========================================
+
+  const currentTheme =
+    data.profile.theme === 'Dark'
+      ? 'dark'
+      : 'light'
+
+
+  // ==========================================
+  // MAIN APPLICATION INTERFACE
   // ==========================================
 
   return (
 
     <div
-      className={`app-shell theme-${(
-        data.profile.theme || 'Light'
-      ).toLowerCase()}`}
+      className={`app-shell theme-${currentTheme}`}
     >
-
-      {/* Sidebar */}
 
       <Sidebar
 
@@ -1008,8 +1150,6 @@ function Workspace({ user, token, onLogout }) {
 
 
       <div className="main-area">
-
-        {/* Topbar */}
 
         <Topbar
 
@@ -1031,11 +1171,13 @@ function Workspace({ user, token, onLogout }) {
         {/* Logout button */}
 
         <div
+
           style={{
             display: 'flex',
             justifyContent: 'flex-end',
             padding: '12px 24px',
           }}
+
         >
 
           <button
@@ -1065,8 +1207,11 @@ function Workspace({ user, token, onLogout }) {
         {/* Main page content */}
 
         <main
+
           className="page-content"
+
           key={page}
+
         >
 
           {pages[page] || dashboardContent}
@@ -1097,7 +1242,7 @@ function Workspace({ user, token, onLogout }) {
       </div>
 
 
-      {/* Toast notifications */}
+      {/* Notifications */}
 
       {feedback && (
 
@@ -1119,5 +1264,6 @@ function Workspace({ user, token, onLogout }) {
 
   )
 }
+
 
 export default App

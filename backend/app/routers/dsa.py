@@ -1,11 +1,14 @@
 from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy.orm import Session
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
 
 from app.database import get_db
 from app.core.dependencies import get_current_user
 from app.models.user import User
 from app.models.dsa_problem import DSAProblem
+from app.models.dsa_completion import DSACompletion
+from app.models.activity import Activity
 
 from app.schemas.dsa import (
     DSAProblemCreate,
@@ -18,6 +21,35 @@ router = APIRouter(
     prefix="/dsa",
     tags=["DSA Tracker"]
 )
+
+
+# Record completion only once per problem
+def record_dsa_completion(
+    db: Session,
+    problem: DSAProblem
+):
+    statement = (
+        insert(DSACompletion)
+        .values(
+            problem_id=problem.id,
+            user_id=problem.user_id
+        )
+        .on_conflict_do_nothing(
+            index_elements=["problem_id"]
+        )
+        .returning(DSACompletion.problem_id)
+    )
+
+    completion_id = db.execute(statement).scalar_one_or_none()
+
+    if completion_id is not None:
+        activity = Activity(
+            user_id=problem.user_id,
+            activity_type="problem-solved",
+            label=f"Solved {problem.title}"
+        )
+
+        db.add(activity)
 
 
 # 1. CREATE a DSA problem
@@ -37,6 +69,11 @@ def create_problem(
     )
 
     db.add(new_problem)
+    db.flush()
+
+    if new_problem.status == "Solved":
+        record_dsa_completion(db, new_problem)
+
     db.commit()
     db.refresh(new_problem)
 
@@ -74,9 +111,13 @@ def update_problem(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    statement = select(DSAProblem).where(
-        DSAProblem.id == problem_id,
-        DSAProblem.user_id == current_user.id
+    statement = (
+        select(DSAProblem)
+        .where(
+            DSAProblem.id == problem_id,
+            DSAProblem.user_id == current_user.id
+        )
+        .with_for_update()
     )
 
     problem = db.scalar(statement)
@@ -87,8 +128,16 @@ def update_problem(
             detail="DSA problem not found"
         )
 
+    previous_status = problem.status
+
     for key, value in updated_data.model_dump().items():
         setattr(problem, key, value)
+
+    if (
+        previous_status != "Solved"
+        and problem.status == "Solved"
+    ):
+        record_dsa_completion(db, problem)
 
     db.commit()
     db.refresh(problem)

@@ -15,3 +15,8 @@ __all__ = [
     "Skill",
     "User",
 ]
+from app.models.portfolio import Portfolio, Project, Certification
+from app.models.user_settings import UserSettings
+from app.models.daily_task import DailyTask
+from app.models.activity import Activity
+from app.models.dsa_completion import DSACompletion

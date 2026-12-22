@@ -100,7 +100,6 @@ function SearchBox({
 }) {
   return (
     <label className="table-search">
-
       <Search size={16} />
 
       <input
@@ -112,7 +111,6 @@ function SearchBox({
       />
 
       <span>/</span>
-
     </label>
   )
 }
@@ -144,11 +142,11 @@ function formatProblem(problem) {
 
 // Main DSA Tracker component
 export default function DsaPage({
-  recordActivity,
   notify,
   search,
   token,
   refreshDsaProblems,
+  refreshActivities,
 }) {
 
   const [dialog, setDialog] = useState(null)
@@ -353,23 +351,17 @@ export default function DsaPage({
       }
 
 
-      // Record learning activity
-      if (
-        result.status === 'Solved' &&
-        dialog?.item?.status !== 'Solved'
-      ) {
+      // DSA completion activity is now recorded
+      // automatically by the backend.
+      // Refresh dashboard data and activity history.
 
-        recordActivity(
-          'problem-solved',
-          `Solved ${result.title}`
-        )
+      refreshDsaProblems?.()
 
-      }
+      refreshActivities?.()
 
- refreshDsaProblems()
-setDialog(null)
+      setDialog(null)
 
-} catch (err) {
+    } catch (err) {
 
       notify(err.message, 'error')
 
@@ -407,8 +399,10 @@ setDialog(null)
 
       )
 
-      refreshDsaProblems()
-notify('Problem deleted successfully.')
+      refreshDsaProblems?.()
+
+      notify('Problem deleted successfully.')
+
     } catch (err) {
 
       notify(err.message, 'error')
