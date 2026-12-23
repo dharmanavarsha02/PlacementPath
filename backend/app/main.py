@@ -8,8 +8,6 @@ load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.database import Base, engine
-
 
 # ==========================================
 # DATABASE MODELS
@@ -27,6 +25,7 @@ from app.models.portfolio import Portfolio, Project, Certification
 from app.models.user_settings import UserSettings
 from app.models.daily_task import DailyTask
 from app.models.activity import Activity
+from app.models.oauth_identity import OAuthIdentity
 
 
 # ==========================================
@@ -46,10 +45,14 @@ from app.routers.activity import router as activity_router
 
 
 # ==========================================
-# CREATE DATABASE TABLES
+# DATABASE MIGRATIONS
 # ==========================================
 
-Base.metadata.create_all(bind=engine)
+# Database schema is now managed by Alembic.
+# Run "alembic upgrade head" when applying
+# reviewed database migrations.
+#
+# Automatic table creation has been removed.
 
 
 # ==========================================
@@ -58,7 +61,7 @@ Base.metadata.create_all(bind=engine)
 
 app = FastAPI(
     title="PlacementPath API",
-    version="1.0.0"
+    version="1.1.0-dev"
 )
 
 

@@ -242,6 +242,18 @@ def change_password(
     current_user: User = Depends(get_current_user),
 ):
 
+    # Prevent password changes for passwordless accounts
+
+    if not current_user.hashed_password:
+
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "This account does not have a local password. "
+                "Please sign in using your connected provider."
+            ),
+        )
+
     # Verify current password
 
     if not verify_password(
