@@ -825,4 +825,40 @@ export async function createActivity(token, data) {
     body: JSON.stringify(data),
   })
 }
+// ==========================================
+// GOOGLE OAUTH API
+// ==========================================
+
+// Start Google authentication
+
+export function loginWithGoogle() {
+
+  window.location.assign(
+    `${API_BASE_URL}/auth/google/login`
+  )
+
+}
+
+
+// Exchange temporary OAuth code for JWT
+
+export async function exchangeOAuthCode(code) {
+
+  return apiRequest('/auth/oauth/exchange', {
+
+    method: 'POST',
+
+    credentials: 'include',
+
+    headers: {
+      'Content-Type': 'application/json',
+    },
+
+    body: JSON.stringify({
+      code: code,
+    }),
+
+  })
+
+}
 

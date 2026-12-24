@@ -7,6 +7,7 @@ load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.middleware.sessions import SessionMiddleware
 
 
 # ==========================================
@@ -33,6 +34,7 @@ from app.models.oauth_identity import OAuthIdentity
 # ==========================================
 
 from app.routers.auth import router as auth_router
+from app.routers.oauth import router as oauth_router
 from app.routers.dsa import router as dsa_router
 from app.routers.skill import router as skill_router
 from app.routers.roadmap import router as roadmap_router
@@ -48,11 +50,9 @@ from app.routers.activity import router as activity_router
 # DATABASE MIGRATIONS
 # ==========================================
 
-# Database schema is now managed by Alembic.
+# Database schema is managed by Alembic.
 # Run "alembic upgrade head" when applying
 # reviewed database migrations.
-#
-# Automatic table creation has been removed.
 
 
 # ==========================================
@@ -62,6 +62,27 @@ from app.routers.activity import router as activity_router
 app = FastAPI(
     title="PlacementPath API",
     version="1.1.0-dev"
+)
+
+
+# ==========================================
+# OAUTH SESSION CONFIGURATION
+# ==========================================
+
+session_secret = os.getenv("SESSION_SECRET_KEY")
+
+if not session_secret or len(session_secret) < 64:
+    raise RuntimeError(
+        "SESSION_SECRET_KEY is missing or invalid"
+    )
+
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=session_secret,
+    session_cookie="placementpath_oauth_session",
+    max_age=600,
+    same_site="lax",
+    https_only=False
 )
 
 
@@ -109,6 +130,8 @@ def health_check():
 # ==========================================
 
 app.include_router(auth_router)
+
+app.include_router(oauth_router)
 
 app.include_router(dsa_router)
 
