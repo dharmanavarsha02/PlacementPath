@@ -12,6 +12,7 @@ from app.core.security import (
 )
 
 from app.models.user import User
+from app.models.oauth_identity import OAuthIdentity
 from app.models.user_settings import UserSettings
 
 from app.schemas.settings import (
@@ -242,6 +243,18 @@ def change_password(
     current_user: User = Depends(get_current_user),
 ):
 
+    # Prevent password changes for passwordless accounts
+
+    if not current_user.hashed_password:
+
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "This account does not have a local password. "
+                "Please sign in using your connected provider."
+            ),
+        )
+
     # Verify current password
 
     if not verify_password(
@@ -287,4 +300,48 @@ def change_password(
 
     return {
         "message": "Password changed successfully."
+    }
+
+# ==========================================
+# GET CONNECTED ACCOUNTS
+# ==========================================
+
+@router.get("/connected-accounts")
+def get_connected_accounts(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+
+    identities = db.scalars(
+        select(OAuthIdentity).where(
+            OAuthIdentity.user_id == current_user.id
+        )
+    ).all()
+
+    providers = {
+        identity.provider: identity
+        for identity in identities
+    }
+
+    return {
+        "email": {
+            "connected": bool(current_user.hashed_password),
+            "email": current_user.email,
+        },
+        "google": {
+            "connected": "google" in providers,
+            "email": (
+                providers["google"].provider_email
+                if "google" in providers
+                else None
+            ),
+        },
+        "github": {
+            "connected": "github" in providers,
+            "email": (
+                providers["github"].provider_email
+                if "github" in providers
+                else None
+            ),
+        },
     }

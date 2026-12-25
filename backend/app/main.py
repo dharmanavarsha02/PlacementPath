@@ -7,8 +7,7 @@ load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-
-from app.database import Base, engine
+from starlette.middleware.sessions import SessionMiddleware
 
 
 # ==========================================
@@ -27,6 +26,7 @@ from app.models.portfolio import Portfolio, Project, Certification
 from app.models.user_settings import UserSettings
 from app.models.daily_task import DailyTask
 from app.models.activity import Activity
+from app.models.oauth_identity import OAuthIdentity
 
 
 # ==========================================
@@ -34,6 +34,7 @@ from app.models.activity import Activity
 # ==========================================
 
 from app.routers.auth import router as auth_router
+from app.routers.oauth import router as oauth_router
 from app.routers.dsa import router as dsa_router
 from app.routers.skill import router as skill_router
 from app.routers.roadmap import router as roadmap_router
@@ -46,10 +47,12 @@ from app.routers.activity import router as activity_router
 
 
 # ==========================================
-# CREATE DATABASE TABLES
+# DATABASE MIGRATIONS
 # ==========================================
 
-Base.metadata.create_all(bind=engine)
+# Database schema is managed by Alembic.
+# Run "alembic upgrade head" when applying
+# reviewed database migrations.
 
 
 # ==========================================
@@ -58,7 +61,28 @@ Base.metadata.create_all(bind=engine)
 
 app = FastAPI(
     title="PlacementPath API",
-    version="1.0.0"
+    version="1.1.0-dev"
+)
+
+
+# ==========================================
+# OAUTH SESSION CONFIGURATION
+# ==========================================
+
+session_secret = os.getenv("SESSION_SECRET_KEY")
+
+if not session_secret or len(session_secret) < 64:
+    raise RuntimeError(
+        "SESSION_SECRET_KEY is missing or invalid"
+    )
+
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=session_secret,
+    session_cookie="placementpath_oauth_session",
+    max_age=600,
+    same_site="lax",
+    https_only=False
 )
 
 
@@ -106,6 +130,8 @@ def health_check():
 # ==========================================
 
 app.include_router(auth_router)
+
+app.include_router(oauth_router)
 
 app.include_router(dsa_router)
 
