@@ -12,6 +12,7 @@ from .daily_task import DailyTask
 from .activity import Activity
 from .oauth_identity import OAuthIdentity
 from .oauth_login_code import OAuthLoginCode
+from .oauth_link_intent import OAuthLinkIntent
 
 
 __all__ = [
@@ -31,4 +32,5 @@ __all__ = [
     "Activity",
     "OAuthIdentity",
     "OAuthLoginCode",
+    "OAuthLinkIntent",
 ]
