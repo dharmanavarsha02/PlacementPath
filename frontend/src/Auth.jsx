@@ -61,9 +61,6 @@ export default function Auth({ onLogin }) {
 
     if (!exchange) return
 
-    setLoading(true)
-    setError('')
-
     async function completeGoogleLogin() {
 
       try {

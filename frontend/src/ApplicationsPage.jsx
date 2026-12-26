@@ -117,9 +117,6 @@ export function ApplicationsPage({
 
     let active = true
 
-    setLoading(true)
-    setError('')
-
     async function loadApplications() {
 
       try {
@@ -138,6 +135,7 @@ export function ApplicationsPage({
 
         if (active) {
           setApplications(result)
+          setError('')
         }
 
       } catch (err) {

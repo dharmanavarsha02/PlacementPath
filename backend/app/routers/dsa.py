@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
@@ -97,6 +97,8 @@ def create_problem(
     response_model=list[DSAProblemResponse]
 )
 def get_problems(
+    limit: int = Query(default=500, ge=1, le=1000),
+    offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
@@ -104,6 +106,8 @@ def get_problems(
         select(DSAProblem)
         .where(DSAProblem.user_id == current_user.id)
         .order_by(DSAProblem.created_at.desc())
+        .limit(limit)
+        .offset(offset)
     )
 
     problems = db.scalars(statement).all()

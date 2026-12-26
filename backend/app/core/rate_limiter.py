@@ -7,13 +7,13 @@ class SlidingWindowRateLimiter:
     """Thread-safe in-memory sliding-window rate limiter keyed by (bucket, user_id)."""
 
     def __init__(self) -> None:
-        self._events: dict[tuple[str, int], deque[float]] = defaultdict(deque)
+        self._events: dict[tuple[str, int | str], deque[float]] = defaultdict(deque)
         self._lock = Lock()
 
     def check_and_record(
         self,
         bucket: str,
-        user_id: int,
+        user_id: int | str,
         max_requests: int,
         window_seconds: int,
     ) -> tuple[bool, int]:

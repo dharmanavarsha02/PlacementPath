@@ -1,14 +1,22 @@
 
+import logging
 import os
 from pathlib import Path
+import time
 
 from dotenv import load_dotenv
 
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
+from sqlalchemy.orm import Session
 from starlette.middleware.sessions import SessionMiddleware
+
+from app.database import get_db
+from app.services.ai_provider_service import get_provider_status
 
 
 # ==========================================
@@ -34,6 +42,18 @@ from app.models.ai_chat import AIChatSession, AIChatMessage
 from app.models.resume_analysis import ResumeAnalysis
 from app.models.mock_interview import MockInterviewSession, MockInterviewAnswer
 from app.models.job_opportunity import JobOpportunity, SavedOpportunity
+from app.models.readiness_snapshot import ReadinessSnapshot
+from app.models.college import (
+    College,
+    Department,
+    AcademicBatch,
+    Section,
+    StudentEnrollment,
+    FacultyAssignment,
+    FacultyAssignedTask,
+    StudentTaskCompletion,
+    AuditLog,
+)
 
 
 # ==========================================
@@ -57,6 +77,8 @@ from app.routers.ai_assistant import router as ai_assistant_router
 from app.routers.resume_analyzer import router as resume_analyzer_router
 from app.routers.mock_interview import router as mock_interview_router
 from app.routers.job_opportunity import router as job_opportunity_router
+from app.routers.readiness import router as readiness_router
+from app.routers.college import router as college_router
 
 
 # ==========================================
@@ -72,10 +94,63 @@ from app.routers.job_opportunity import router as job_opportunity_router
 # FASTAPI APPLICATION
 # ==========================================
 
+ENVIRONMENT = os.getenv("ENVIRONMENT", "development").strip().lower()
+IS_PRODUCTION = ENVIRONMENT == "production"
+LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").strip().upper()
+
+logging.basicConfig(
+    level=getattr(logging, LOG_LEVEL, logging.INFO),
+    format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
+)
+logger = logging.getLogger("placementpath.api")
+
 app = FastAPI(
     title="PlacementPath API",
-    version="1.1.0-dev"
+    version="1.2.0",
+    docs_url=None if IS_PRODUCTION else "/docs",
+    redoc_url=None if IS_PRODUCTION else "/redoc",
 )
+
+
+@app.middleware("http")
+async def security_headers_and_logging_middleware(request: Request, call_next):
+    started = time.perf_counter()
+    try:
+        response = await call_next(request)
+    except Exception:
+        logger.exception("Unhandled error on %s %s", request.method, request.url.path)
+        return JSONResponse(
+            status_code=500,
+            content={"detail": "An unexpected internal server error occurred."},
+        )
+
+    duration_ms = round((time.perf_counter() - started) * 1000, 1)
+    logger.info(
+        "request method=%s path=%s status=%s duration_ms=%.1f",
+        request.method,
+        request.url.path,
+        response.status_code,
+        duration_ms,
+    )
+
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault(
+        "Permissions-Policy",
+        "camera=(), microphone=(), geolocation=()",
+    )
+    if not request.url.path.startswith(("/docs", "/redoc", "/openapi.json")):
+        response.headers.setdefault(
+            "Content-Security-Policy",
+            "default-src 'none'; frame-ancestors 'none'",
+        )
+    if IS_PRODUCTION:
+        response.headers.setdefault(
+            "Strict-Transport-Security",
+            "max-age=31536000; includeSubDomains",
+        )
+    return response
 
 
 # ==========================================
@@ -95,7 +170,7 @@ app.add_middleware(
     session_cookie="placementpath_oauth_session",
     max_age=600,
     same_site="lax",
-    https_only=False
+    https_only=IS_PRODUCTION,
 )
 
 
@@ -131,10 +206,30 @@ app.add_middleware(
 
 @app.get("/health")
 def health_check():
-
+    provider = get_provider_status()
     return {
         "status": "ok",
-        "message": "PlacementPath backend is running"
+        "message": "PlacementPath backend is running",
+        "version": app.version,
+        "environment": ENVIRONMENT,
+        "ai_provider_mode": provider.active_provider,
+    }
+
+
+@app.get("/health/ready")
+def readiness_check(db: Session = Depends(get_db)):
+    try:
+        db.execute(text("SELECT 1"))
+    except Exception:
+        logger.error("Readiness check failed: database unreachable")
+        raise HTTPException(
+            status_code=503,
+            detail="Database connection unavailable",
+        )
+    return {
+        "status": "ready",
+        "database": "connected",
+        "version": app.version,
     }
 
 
@@ -175,3 +270,7 @@ app.include_router(resume_analyzer_router)
 app.include_router(mock_interview_router)
 
 app.include_router(job_opportunity_router)
+
+app.include_router(readiness_router)
+
+app.include_router(college_router)

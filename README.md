@@ -1,64 +1,58 @@
 # PlacementPath
 
-PlacementPath is a full-stack placement preparation platform designed for computer science students preparing for software engineering internships and full-time roles. It combines structured preparation tracking, deterministic DSA analytics, a modular AI preparation mentor, a smart PDF resume analyzer, interactive mock interviews, and student-focused job & internship discovery in one PostgreSQL-backed web application.
+PlacementPath is a full-stack placement preparation and college placement-management platform built for computer science students, faculty coordinators, and college administrators. It unifies structured preparation tracking, deterministic DSA spaced-repetition analytics, a modular AI preparation mentor, a smart PDF resume analyzer, interactive rubric-scored mock interviews, permitted job & internship discovery, an explainable 7-pillar Placement Readiness Dashboard, and a privacy-aware multi-tenant college platform in one PostgreSQL-backed application.
 
-**Current Branch:** `development/v1.1` (Phases 1–6 implemented)  
-**AI Runtime Mode:** Currently configured in **zero-cost deterministic fallback mode** (`AI_PROVIDER=auto` with no external LLM API key configured). All assistant, resume, and mock interview workflows operate fully offline/locally with deterministic analytics and rule-based coaching until an optional Gemini or OpenAI-compatible API key is added to `backend/.env`.
+**Current Branch:** `development/v1.1` (Phases 1–9 implemented & verified locally)  
+**AI Runtime Mode:** Currently configured in **zero-cost deterministic fallback mode** (`AI_PROVIDER=auto`, no external LLM API key configured). All assistant, resume, and mock interview workflows run deterministically without paid AI credentials until an optional Gemini or OpenAI-compatible API key is added to `backend/.env`. *(Live external LLM calls have not been billed/tested; see [DEPLOYMENT.md](DEPLOYMENT.md) for secure configuration steps.)*
 
 ---
 
-## Implemented Features (V1.0 Foundation + Phases 1–6)
+## Documentation Index
+- **[`ARCHITECTURE.md`](ARCHITECTURE.md)** — System architecture, Mermaid diagrams, DB domain model, and key design decisions
+- **[`DEPLOYMENT.md`](DEPLOYMENT.md)** — ARM64/AMD64 Docker Compose, production env vars, PostgreSQL backup/restore, CI/CD, and hosting trade-offs
+- **[`SECURITY.md`](SECURITY.md)** — Auth/JWT/OAuth model, RBAC & college isolation matrix, student privacy protections, file upload controls, and remaining risks
+- **[`INTERVIEW_GUIDE.md`](INTERVIEW_GUIDE.md)** — Resume pitches, core algorithms, real bugs solved, and 20+ software engineering interview Q&As
+- **[`ROADMAP.md`](ROADMAP.md)** — Complete Phase 1–9 implementation status
+- **[`DEVELOPMENT_LOG.md`](DEVELOPMENT_LOG.md)** — Detailed engineering changelog across every development session
 
-### Core Platform Foundation
-- **Authentication & Security:** Email/password registration and login with Argon2 password hashing, HS256 JWT bearer auth, and Google/GitHub OAuth login foundation (one-time hashed code exchange). Strict per-user ownership enforcement (`user_id == current_user.id`) across student resources.
-- **Dashboard & Daily Execution:** Personalized dashboard with KPIs, weekly Recharts visualizations, daily task management, learning streak tracking, and activity feed.
-- **Core Trackers:** DSA Problem Tracker (with automatic completion logging), Technical Skills Tracker, Learning Roadmap (weekly milestones), Job Application Tracker, Portfolio/Projects/Certifications manager, and User Settings/Preferences.
+---
+
+## Implemented Features (Foundation + Phases 1–9)
+
+### Core Foundation
+- Argon2 + JWT HS256 email/password auth, Google & GitHub OAuth 2.0 foundation (single-use hashed code exchange), personalized dashboard, DSA Problem Tracker, Skills Tracker, Learning Roadmap, Job Application Tracker, Portfolio/Projects/Certifications manager, Daily Tasks, Activity Feed, and Settings.
 
 ### Phase 1 — Connected Coding Profiles
-- Link LeetCode handles with strict format validation and real-time public GraphQL statistics retrieval (Easy / Medium / Hard / Total solved).
-- Per-profile 30-second sync cooldown, structured error handling (404 invalid user, 429 rate-limited, 503 upstream timeout), and student-defined solved goals (`target_solved`).
-- Transparent distinction between **linked public usernames** and verified account ownership.
-- Supported profile links & manual progress tracking for **GeeksforGeeks** and **HackerRank** (where official public statistics APIs are unavailable), with zero stat fabrication.
+- Public LeetCode GraphQL sync with 30s per-profile cooldown, structured error handling (404/429/503), student-defined goals, explicit linked-handle vs. verified-ownership labeling, plus honest manual progress tracking & profile links for GeeksforGeeks and HackerRank.
 
 ### Phase 2 — Intelligent DSA Analytics
-- Topic-wise mastery analysis, weak-topic identification with transparent calculation formulas, and uncovered core placement topics.
-- Difficulty-wise progress vs. student-defined targets (`dsa_targets` synced with `user_settings.daily_dsa_goal`).
-- 8-week and 6-month trend charts, 30-day coding consistency heatmap, and streak metrics.
-- PostgreSQL-persisted spaced repetition scheduling (`revision_count`, `last_revised_at`, `next_revision_at`, `confidence_level`) with interactive 1–5 recall scoring and personalized problem recommendations.
+- Explainable topic mastery, weak-topic & uncovered-core-topic detection, difficulty mix vs. student targets (`dsa_targets`), 8-week/6-month charts, 30-day consistency heatmap & streaks, and PostgreSQL-persisted spaced repetition scheduling (`1 → 3 → 7 → 14 → 30 → 60` days).
 
 ### Phase 3 — AI Placement Preparation Assistant
-- Modular provider architecture (`GeminiProvider`, `OpenAICompatibleProvider`, `DeterministicFallbackProvider`) with zero hardcoded secrets and automatic fallback.
-- **AI Mentor Chat:** PostgreSQL-persisted chat sessions/messages (`ai_chat_sessions`, `ai_chat_messages`) grounded in the student's actual DSA, skills, roadmap, and interview data, protected by sliding-window rate limiting.
-- **Intelligent Daily Study Planner:** Weak-topic-prioritized schedules with 1-click persistence to Today's Tasks.
-- **Role-Based Skill Gap Analysis:** Alias-normalized comparison against target roles with official documentation links and 1-click Skills Tracker import.
-- **Dynamic Learning Roadmap & DSA Recommendations:** Adaptive multi-week milestones with 1-click Roadmap saving and Phase 2-powered problem suggestions.
+- Modular `AIProvider` adapter (`GeminiProvider`, `OpenAICompatibleProvider`, `DeterministicFallbackProvider`), PostgreSQL-persisted AI Mentor Chat with sliding-window rate limiting, Intelligent Daily Study Planner (1-click apply to Today's Tasks), Role-Based Skill Gap Analysis, Dynamic Learning Roadmap generator, and Phase 2-powered DSA recommendations.
 
 ### Phase 4 — Smart Resume Analyzer
-- Reuses secure server-side PDF storage (`~/.placementpath/resumes` with UUID filenames and restrictive file permissions).
-- Pure-Python PDF text extraction (`pypdf`) with validation against encrypted or scanned image-only PDFs.
-- Automatic extraction of technical skills (boundary-safe canonical taxonomy), sections (Education, Experience, Projects, Certifications), GitHub/LinkedIn links, quantified metrics, and action verbs.
-- Target job description comparison with an **explainable compatibility score** (`45% Skill Match + 20% Keywords + 20% Structure + 15% Impact`) — explicitly framed as a preparation heuristic, not a guaranteed ATS score.
-- Version history (`resume_analyses` JSONB table), side-by-side version comparison (`GET /resume-analyzer/compare`), Recharts score visuals, and 1-click Skills Tracker / Learning Roadmap integration.
+- Reuses secure server-side PDF storage (`~/.placementpath/resumes`, `chmod 0700/0600`), pure-Python `pypdf` extraction, boundary-safe technical skill extraction, section/impact detection, target JD comparison with explainable weighted score (`45% Skills + 20% Keywords + 20% Structure + 15% Impact`, explicit non-ATS framing), version history (`resume_analyses`), side-by-side version comparison, and 1-click Skills/Roadmap integration.
 
 ### Phase 5 — AI Interview Preparation
-- 25-question curated bank spanning **Java, DSA, DBMS, OS, Computer Networks, OOP, and Behavioral/HR** with concept rubrics and model reference answers.
-- Structured mock interview sessions persisted in PostgreSQL (`mock_interview_sessions`, `mock_interview_answers`) with server-side answer hiding until submitted.
-- Deterministic 3-part rubric evaluation (`55% Key Concept Coverage + 25% Clarity & Structure + 20% Technical Depth & Examples`) with instant matched/missed concept chips, improvement tips, and optional LLM coaching hook.
-- Interview History & Progress analytics charts while fully preserving the original Study Question Bank checklist (`/interviews/progress`).
+- 25-question curated bank across Java, DSA, DBMS, OS, Computer Networks, OOP, and Behavioral/HR; structured mock interview sessions (`mock_interview_sessions`, `mock_interview_answers`); server-side model-answer hiding until submitted; deterministic 3-part rubric evaluation (`55% Concepts + 25% Clarity + 20% Depth`); History & Progress charts; 100% preservation of the original Study Question Bank.
 
 ### Phase 6 — Job and Internship Discovery
-- Prioritizes internships, fresher, and entry-level roles suitable for Indian CS students and remote developers.
-- **Permitted Data Sources Only:** Configurable public feed adapters for **Remotive Public API** and **Arbeitnow Public API** (no credentials required), optional **Adzuna India API** (activates only when credentials are configured), plus a **Manual Official Listing Import** workflow for verified company career portals and campus placement drives. Never scrapes restricted sites or invents vacancies.
-- **Explainable Compatibility Scoring:** Combines Skills Tracker + latest Resume Analysis (`extracted_skills`) + Target Role (`60% Skill Overlap + 25% Role Alignment + 15% India/Fresher Fit`).
-- Multi-criteria filtering (keyword, role, type, experience level, work mode, location, skill, disclosed stipend/salary, saved-only, and expired deadline toggle), SHA-256 duplicate detection, clear source attribution & sync timestamps.
-- 1-click integrations with **Job Application Tracker** (`POST /jobs/{id}/track-application`), **Skills Tracker**, and **Learning Roadmap**.
+- Permitted public APIs (`RemotivePublicProvider`, `ArbeitnowPublicProvider`, optional credential-gated `AdzunaIndiaProvider`) + Manual Official Listing Import (never scrapes restricted sites or invents vacancies), SHA-256 deduplication, expired-deadline detection, multi-criteria filtering, explainable Skills+Resume+Role compatibility scoring, and 1-click tracking into Job Applications, Skills Tracker, and Learning Roadmap.
 
-### Upcoming Roadmap
-- **Phase 7:** Unified Explainable Placement Readiness Dashboard
-- **Phase 8:** College-Level Platform (Faculty/Admin RBAC & privacy-aware batch analytics)
-- **Phase 9:** Production Readiness (Docker ARM64, CI/CD, full security & accessibility hardening)
+### Phase 7 — Placement Readiness Dashboard
+- Unified explainable Placement Readiness Score combining **7 real-data pillars** (`25% DSA + 15% Technical Skills + 15% Coding Consistency + 15% Interview Preparation + 15% Resume Readiness + 10% Project Portfolio + 5% Application Activity`) with transparent per-pillar formulas, explicit non-predictive disclaimer, target-role preview mode, daily PostgreSQL snapshots (`readiness_snapshots`), Recharts profile & history charts, and prioritized next-best-step recommendations.
 
-See [`ROADMAP.md`](ROADMAP.md) and [`DEVELOPMENT_LOG.md`](DEVELOPMENT_LOG.md) for detailed architecture notes, API endpoints, database migrations, and interview study material.
+### Phase 8 — College-Level Placement Management Platform
+- **RBAC:** `student`, `faculty`, and `admin` roles enforced server-side (no public admin registration; safe CLI bootstrap at `backend/scripts/promote_admin.py`).
+- **Admin Console:** Multi-tenant college isolation (`college_id`), Departments, Academic Batches, Sections, Student Enrollment, User Role Management, Explicit Faculty Batch/Section Scope Grants, and Immutable Audit Logs (`audit_logs`).
+- **Faculty Dashboard:** Strict scope & student-consent boundaries, Readiness Distribution, DSA Topic & Skill Gap charts, Batch Summaries, Support-Needed Alerts, Faculty-Assigned Preparation Tasks with completion monitoring, and CSV Formula-Safe Student & Batch Report Exports (`text/csv`).
+- **Student College Tasks:** Enrollment details, explicit `share_progress_with_faculty` privacy toggle (resumes, AI chats, and interview transcripts are **never** shared), and task status tracking.
+
+### Phase 9 — Production Readiness & Quality Assurance
+- **Security Hardening:** HTTP security headers middleware, production HTTPS cookie & HSTS switches, auth brute-force rate limiting, account deactivation enforcement, `%PDF-` magic-byte upload validation, and structured request latency logging.
+- **Performance & Quality:** Route-level `React.lazy` code-splitting + Vite manual vendor chunks (initial bundle reduced by **87%**: `520 kB` → **`66.86 kB`**), backwards-compatible API pagination (`limit`/`offset`), and **0 ESLint errors/warnings** across the entire frontend repository.
+- **DevOps:** Multi-arch (`linux/arm64` + `linux/amd64`) `backend/Dockerfile`, `frontend/Dockerfile`, `frontend/nginx.conf`, `docker-compose.yml`, `/health` & `/health/ready` DB probes, and GitHub Actions CI (`.github/workflows/ci.yml`).
 
 ---
 
@@ -66,110 +60,47 @@ See [`ROADMAP.md`](ROADMAP.md) and [`DEVELOPMENT_LOG.md`](DEVELOPMENT_LOG.md) fo
 
 | Layer | Technologies |
 | --- | --- |
-| **Frontend** | React 19, Vite, JavaScript (ES Modules), Recharts, Lucide React, CSS |
+| **Frontend** | React 19, Vite, JavaScript (ESM), Recharts, Lucide React, CSS |
 | **Backend** | Python 3.12, FastAPI, Uvicorn, Pydantic v2, SQLAlchemy 2, Alembic, `httpx`, `pypdf` |
-| **Database** | PostgreSQL 16 (JSONB, CHECK constraints, indexed foreign keys) |
-| **Auth & Security** | Argon2 (`passlib`/`pwdlib`), JWT (`HS256`), Authlib OAuth 2.0, sliding-window in-memory rate limiter |
-| **Development Environment** | Windows 11 ARM64 + WSL2 Ubuntu (backend & PostgreSQL) |
+| **Database** | PostgreSQL 16 (25+ normalized tables, JSONB, CHECK constraints, indexed FKs) |
+| **Auth & Security** | Argon2 (`pwdlib`), JWT (`HS256`), Authlib OAuth 2.0, Sliding-Window Rate Limiter, Security Headers |
+| **DevOps & CI** | Multi-arch Docker / Docker Compose, Nginx, GitHub Actions CI |
 
 ---
 
-## Local Setup & Installation
+## Local Setup & Quick Start
 
-### Prerequisites
-- PostgreSQL 16 running locally (or in WSL2 Ubuntu on port `5432`)
-- Python 3.12+
-- Node.js 20+ and npm
-
-### 1. Backend Setup
 ```bash
+# 1. Backend (Python 3.12 + PostgreSQL 16)
 cd backend
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-```
-
-Create `backend/.env` from the template (never commit `backend/.env`):
-```bash
-cp .env.example .env
-```
-
-Review and apply Alembic database migrations:
-```bash
+cp .env.example .env   # Fill DATABASE_URL, JWT_SECRET_KEY, SESSION_SECRET_KEY (never commit .env)
 alembic upgrade head
-```
-
-Start the FastAPI backend (`http://localhost:8000`):
-```bash
 uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
-```
 
-### 2. Frontend Setup
-```bash
+# 2. Frontend (Node.js 20+)
 cd frontend
 npm install
 npm run dev
 ```
 
-Open `http://localhost:5173` in your browser.
+Or run the entire stack via Docker Compose (see [`DEPLOYMENT.md`](DEPLOYMENT.md)).
 
 ---
 
-## Configuration Requirements
+## Verification Results
 
-All runtime configuration is loaded from `backend/.env` (see [`backend/.env.example`](backend/.env.example)). **Never hardcode or commit API keys, database passwords, or JWT/OAuth secrets.**
-
-| Variable | Required | Description |
-| --- | --- | --- |
-| `DATABASE_URL` | Yes | PostgreSQL connection URI (e.g., `postgresql+psycopg://user:pass@localhost:5432/placementpath`) |
-| `JWT_SECRET_KEY` | Yes | Secret key for signing JWT access tokens |
-| `SESSION_SECRET_KEY` | Yes | Minimum 64-character secret for OAuth session middleware |
-| `FRONTEND_ORIGIN` | Yes | Allowed frontend origin (default `http://localhost:5173`) |
-| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Optional | Enables Google OAuth sign-in |
-| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | Optional | Enables GitHub OAuth sign-in |
-| `AI_PROVIDER` | Optional | `auto` (default), `fallback`, `gemini`, or `openai_compatible`. **Currently runs in deterministic fallback mode when no AI key is set.** |
-| `GEMINI_API_KEY` / `GEMINI_MODEL` | Optional | Enables Google Gemini enhancement (default model `gemini-2.0-flash`) |
-| `OPENAI_API_KEY` / `OPENAI_API_BASE` / `OPENAI_MODEL` | Optional | Enables any OpenAI-compatible endpoint |
-| `JOB_FEED_PROVIDERS` | Optional | Comma-separated public feed IDs (default `remotive_public,arbeitnow_public,adzuna_india`) |
-| `ADZUNA_APP_ID` / `ADZUNA_APP_KEY` | Optional | Enables the Adzuna India official API feed |
+- **Backend Automated Tests (`unittest` + PostgreSQL 16 transactional savepoints):** **46 / 46 passing** (`12.49s`) across 9 test suites (`test_coding_profiles`, `test_leetcode_service`, `test_dsa_analytics`, `test_ai_assistant`, `test_resume_analyzer`, `test_mock_interview`, `test_job_discovery`, `test_readiness`, `test_college_platform`, `test_security_and_production`).
+- **Frontend ESLint (`cd frontend && npm run lint`):** **0 errors, 0 warnings** across the entire repository.
+- **Frontend Production Build (`cd frontend && npm run build`):** **PASS** (`7.32s`, `0` chunk-size warnings, main app chunk `66.86 kB` / `18.56 kB` gzip).
+- **Live Browser End-to-End QA:** Verified across all 9 phases, all 3 roles (`Admin`, `Faculty`, `Student`), lazy-loaded navigation, and desktop (`1440×900`) + mobile (`390×844`) viewports with **0 console errors** and **0 HTTP 4xx/5xx errors**.
 
 ---
 
-## Testing & Verification Results
-
-### Backend Automated Tests (`unittest` + PostgreSQL Transactional Savepoints)
-All tests execute against real PostgreSQL 16 using `Session(..., join_transaction_mode="create_savepoint")` with automatic rollback so zero test data persists:
-```bash
-cd backend
-.venv/bin/python -m unittest discover -s tests -v
-```
-- **Result:** **35 / 35 tests passing** across 7 test suites:
-  - `test_coding_profiles.py` & `test_leetcode_service.py` (Phase 1)
-  - `test_dsa_analytics.py` (Phase 2)
-  - `test_ai_assistant.py` (Phase 3)
-  - `test_resume_analyzer.py` (Phase 4)
-  - `test_mock_interview.py` (Phase 5)
-  - `test_job_discovery.py` (Phase 6)
-
-### Frontend Quality & Build Checks
-```bash
-cd frontend
-npx eslint src/CodingProfilesPage.jsx src/DsaAnalyticsPage.jsx src/AiAssistantPage.jsx src/ResumeAnalyzerPage.jsx src/InterviewsPage.jsx src/JobsPage.jsx src/components.jsx src/services/api.js
-npm run build
-```
-- **ESLint:** **0 errors, 0 warnings** on all Phase 1–6 modules.
-- **Vite Production Build:** **PASS** (`dist/` builds cleanly).
-
-### Live Browser Verification
-All Phases 1–6 have been verified end-to-end against the live React/Vite frontend (`http://localhost:5173`), FastAPI backend (`http://localhost:8000`), and PostgreSQL 16 database using an isolated test account.
-
----
-
-## Known Limitations
-
-1. **AI Provider Mode:** Currently runs in **deterministic fallback mode** (`active_provider: deterministic_fallback`). While all features (mentor chat, daily plans, skill gaps, resume feedback, mock interview rubric scoring) work end-to-end without paid APIs, deeper open-ended prose personalization requires setting `GEMINI_API_KEY` or `OPENAI_API_KEY` in `backend/.env`.
-2. **Coding Profile Ownership Verification:** Linked LeetCode/GFG/HackerRank usernames reflect public profile data (or user-entered manual progress for GFG/HackerRank) and are explicitly marked as unverified linked handles rather than OAuth-verified account ownership.
-3. **Resume PDF Extraction:** Scanned image-only PDFs without embedded text require OCR and are currently rejected with a clear `422` validation message. Resume scores are transparent heuristics and do not guarantee corporate ATS outcomes.
-4. **Public Job Feeds:** Free unauthenticated public job APIs (Remotive, Arbeitnow) skew toward global remote/tech roles; India-specific high-volume feeds require configuring optional `ADZUNA_APP_ID` / `ADZUNA_APP_KEY` or using the built-in Manual Official Listing Import for company portals and campus drives.
-5. **Pre-Existing V1.0 Frontend Lint Warnings:** Six legacy V1.0 frontend files (`App.jsx`, `ApplicationsPage.jsx`, `Auth.jsx`, `DsaPage.jsx`, `ResumePage.jsx`, etc.) retain pre-existing `react-hooks/set-state-in-effect` ESLint warnings scheduled for cleanup in Phase 9.
-6. **In-Memory Rate Limiter:** The sliding-window rate limiter (`backend/app/core/rate_limiter.py`) is process-local and intended for single-instance development; multi-worker production deployments should migrate to Redis in Phase 9.
+## Known Limitations & Deployment Requirements
+1. **AI Provider Mode:** Currently runs in deterministic fallback mode (`deterministic_fallback`); external Gemini/OpenAI prose enhancement requires configuring an API key in `backend/.env` and verifying live quota/latency before claiming live LLM output.
+2. **Pre-Production Scaling Requirements:** Before launching publicly to hundreds of concurrent users, deploy behind HTTPS/TLS termination, move the process-local rate limiter to Redis for multi-worker deployments, migrate local PDF resume storage (`~/.placementpath/resumes`) to encrypted S3/R2 object storage if running ephemeral containers, and add transactional email verification/password reset.
+3. **Scanned Resume PDFs:** Image-only PDFs without embedded text require OCR and are rejected with a clear `422` validation error.
+4. **Public Job Feeds:** Unauthenticated public APIs (Remotive, Arbeitnow) skew toward global remote listings; India-specific high-volume feeds require optional Adzuna India API credentials or manual official portal imports.

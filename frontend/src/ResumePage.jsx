@@ -142,11 +142,12 @@ export function ResumePage({
 
     let objectUrl = ''
 
-    setPreviewUrl('')
-
     async function loadPreview() {
 
-      if (!portfolio.profile.resume_name) return
+      if (!portfolio.profile.resume_name) {
+        if (active) setPreviewUrl('')
+        return
+      }
 
       try {
 

@@ -98,27 +98,29 @@
 
 ---
 
-### Phase 7: Placement Readiness Dashboard — **NEXT (Not Started)**
-- [ ] Unified explainable Placement Readiness Score combining DSA, Skills, Consistency, Interviews, Resume, Portfolio, and Applications
-- [ ] Transparent formula breakdown and factor weights (explicitly framed as a preparation indicator, not a placement guarantee)
-- [ ] Actionable next-best-step recommendations
+### Phase 7: Placement Readiness Dashboard — **COMPLETED & LIVE-VERIFIED**
+- [x] Unified explainable Placement Readiness Score combining 7 real-data pillars (`25% DSA + 15% Technical Skills + 15% Coding Consistency + 15% Interview Preparation + 15% Resume Readiness + 10% Project Portfolio + 5% Application Activity`)
+- [x] Transparent per-pillar formula explanations, real metric chips, and explicit non-predictive disclaimer
+- [x] Persisted daily snapshots (`readiness_snapshots`, reviewed Alembic migration `c48c7f0759fc`) with longitudinal trend chart & delta tracking
+- [x] Target-role preview selector, Recharts `ReadinessPillarChart` & `ReadinessTrendChart`, and prioritized next-best-step recommendations with 1-click module navigation
+- [x] Automated PostgreSQL integration tests (39/39 passing), frontend ESLint (0 errors) + Vite build, and live browser verification
 
 ---
 
-### Phase 8: College-Level Platform — **Not Started** *(Post-student platform stabilization)*
-- [ ] Role-based access control (`student`, `faculty`, `admin`)
-- [ ] Privacy-aware consent/authorization boundaries for faculty views
-- [ ] Batch-wise preparation analytics & aggregated placement reports
-- [ ] Faculty dashboard
+### Phase 8: College-Level Platform — **COMPLETED & LIVE-VERIFIED**
+- [x] Role-based access control (`student`, `faculty`, `admin`) enforced server-side with zero public admin signup + safe operator CLI (`backend/scripts/promote_admin.py`)
+- [x] Multi-tenant college isolation (`colleges`, `departments`, `academic_batches`, `sections`, `student_enrollments`, `faculty_assignments`, `faculty_assigned_tasks`, `student_task_completions`, `audit_logs`; reviewed Alembic migration `0f78513ddeff`)
+- [x] Faculty Dashboard: authorized batch/section analytics, Readiness Distribution, DSA Topic & Skill Gap charts, support-needed alerts, faculty-assigned DSA/milestone tasks with completion tracking, and CSV formula-safe Student & Batch exports
+- [x] Admin Console: manage departments, batches, sections, enrollments, authorized roles, explicit faculty batch/section permissions, and immutable audit logs
+- [x] Student College Workspace: enrollment details, explicit `share_progress_with_faculty` privacy consent toggle (private resumes, AI chats, and mock transcripts never shared), and task completion controls
+- [x] Automated RBAC/privacy/isolation tests (41/41 passing), frontend ESLint (0 errors) + Vite build, and 3-role live browser verification (`Admin` → `Faculty` → `Student`)
 
 ---
 
-### Phase 9: Production Readiness — **Not Started**
-- [ ] API rate limiting across auth and external-sync endpoints
-- [ ] Database indexing audit & query performance tuning
-- [ ] Comprehensive backend (`pytest`/`unittest`) and frontend test suite
-- [ ] Resolve pre-existing frontend ESLint `react-hooks/set-state-in-effect` warnings & consolidate `package.json` dependencies
-- [ ] Structured logging, error handling, and accessibility audit
-- [ ] Multi-arch / ARM64-compatible Docker configuration
-- [ ] GitHub Actions CI/CD pipeline
-- [ ] Root `README.md`, architecture diagrams, deployment guide, and OpenAPI documentation
+### Phase 9: Production Readiness — **COMPLETED & VERIFIED**
+- [x] HTTP security headers middleware, production HTTPS cookie & HSTS configuration, auth brute-force rate limiting, deactivated account blocking, and `%PDF-` magic-byte upload verification
+- [x] Structured request latency logging + `/health` & `/health/ready` (PostgreSQL connectivity probe) + backwards-compatible API pagination (`limit`/`offset`)
+- [x] Repo-wide ESLint cleanup (**0 errors, 0 warnings** across all frontend files), dependency consolidation into `frontend/package.json`, and `React.lazy` + Rollup `manualChunks` code-splitting (main app bundle reduced `520 kB` → `66.86 kB`)
+- [x] Multi-arch (`linux/arm64` + `linux/amd64`) `backend/Dockerfile`, `frontend/Dockerfile`, `frontend/nginx.conf`, `docker-compose.yml`, and GitHub Actions CI (`.github/workflows/ci.yml`)
+- [x] Full automated test suite (**46/46 passing**), responsive desktop & mobile (`390×844`) live browser QA, and repository/history secret scan
+- [x] Complete documentation suite: `README.md`, `ROADMAP.md`, `DEVELOPMENT_LOG.md`, `ARCHITECTURE.md`, `DEPLOYMENT.md`, `SECURITY.md`, and `INTERVIEW_GUIDE.md`

@@ -430,3 +430,69 @@ All endpoints require `Authorization: Bearer <jwt>` and enforce strict `user_id 
   *A:* Each opportunity computes a deterministic SHA-256 `dedup_hash` over `owner_user_id | normalized_company | normalized_title | normalized_apply_url`. Feed sync skips hashes already present in `owner_user_id IS NULL`, and manual imports return HTTP `409 Conflict` on collision.
 - **Q: How did you avoid creating duplicate Job Application Tracker entries when a student clicks "Track in Applications" twice?**  
   *A:* `POST /jobs/{id}/track-application` checks both `SavedOpportunity.linked_application_id` and existing `Application` rows matching `(user_id, job_link)` or case-insensitive `(company_name, job_role)` before inserting, returning `already_tracked: true` with the existing `application_id` when found.
+
+
+---
+
+## Session 7 — Phase 7 (Placement Readiness Dashboard)
+**Date:** December 26, 2026  
+**Branch:** `development/v1.1`
+
+### 1. Features Implemented
+- **Database Model & Reviewed Migration (`c48c7f0759fc`):** Added `readiness_snapshots` (`backend/app/models/readiness_snapshot.py`) with `UniqueConstraint('user_id', 'snapshot_date')`, `CHECK (overall_score BETWEEN 0 AND 100)`, and `JSONB pillar_scores`.
+- **Explainable 7-Pillar Engine (`backend/app/services/readiness_service.py`):** Synthesizes real student records across **DSA Preparation (25%)**, **Technical Skills (15%)**, **Coding Consistency (15%)**, **Interview Preparation (15%)**, **Resume Readiness (15%)**, **Project Portfolio (10%)**, and **Application Activity (5%)** into an auditable 0–100 score, band label, transparent per-pillar formulas, explicit non-predictive disclaimer, daily snapshot history, and prioritized next-best-step recommendations.
+- **API & Frontend (`backend/app/routers/readiness.py`, `frontend/src/ReadinessPage.jsx`, `ReadinessPage.css`, `charts.jsx`):** Added `GET /readiness/overview` (with optional `?role=` preview) and `POST /readiness/snapshot`, SVG radial score gauge, Recharts `ReadinessPillarChart` & `ReadinessTrendChart`, 7 transparent pillar cards with 1-click module jumps, and sidebar entry right below **Dashboard**.
+
+### 2. Verification Results
+- **Backend Automated Tests (`test_readiness.py` + Phases 1–6):** **39/39 passed** (`6.92s`).
+- **Live Browser Verification (`http://localhost:5173`):** Overall score `30/100` (`Getting Started`) computed live from real verification data (`Resume Readiness: 87/100`, `Interview Preparation: 32/100`, `DSA: 29/100`, `Applications: 17/100`, `Skills: 15/100`, `Consistency: 12/100`, `Portfolio: 0/100`); switching target-role preview to `Data Analyst` recalculated live to `29/100`; `Save snapshot` persisted cleanly; 0 console errors and 0 HTTP 4xx/5xx errors.
+
+---
+
+## Session 8 — Phase 8 (College-Level Placement Management Platform)
+**Date:** December 26, 2026  
+**Branch:** `development/v1.1`
+
+### 1. Features Implemented
+- **RBAC & Multi-Tenant Schema (`backend/app/models/college.py`, `user.py`, `dependencies.py`, reviewed migration `0f78513ddeff`):**
+  - Added `role` (`student` / `faculty` / `admin` CHECK constraint), `college_id`, and `is_active` to `users` (public registration and OAuth hardcode `role="student"`).
+  - Created 9 normalized college tables (`colleges`, `departments`, `academic_batches`, `sections`, `student_enrollments`, `faculty_assignments`, `faculty_assigned_tasks`, `student_task_completions`, `audit_logs`) with strict FKs, `UNIQUE`/`CHECK` constraints, and indexes.
+  - Added safe operator CLI `backend/scripts/promote_admin.py` (no public admin signup, no hardcoded credentials).
+- **Privacy-First Analytics, Assigned Tasks & CSV Exports (`backend/app/services/college_service.py`, `backend/app/routers/college.py`):**
+  - Enforces role guard + college tenant isolation + explicit `(batch_id, section_id)` faculty authorization + student `share_progress_with_faculty` privacy consent.
+  - Excludes uploaded resume PDFs, AI Mentor chats, mock transcripts, and student emails from faculty analytics and CSV exports; neutralizes CSV formula injection (`_csv_safe`).
+  - Records immutable `audit_logs` on all privileged actions (structure changes, role updates, enrollments, faculty permission grants/revocations, task assignments, CSV exports, and privacy updates).
+- **Role-Aware Frontend (`CollegeTasksPage.jsx`, `FacultyDashboardPage.jsx`, `AdminConsolePage.jsx`, `CollegePlatform.css`):**
+  - Dynamic sidebar showing `College Tasks` for students, `Faculty Dashboard` for `faculty`/`admin`, and `Admin Console` strictly for `admin`.
+  - Built charts (`ReadinessDistributionChart`, `TopicGapBarChart`), batch summaries, support-needed alerts, task assignment & completion monitor, and CSV report export buttons.
+
+### 2. Verification Results & Bugs Fixed During Live QA
+- **Backend Automated RBAC/Privacy Tests (`test_college_platform.py` + Phases 1–7):** **41/41 passed** (`9.03s`).
+- **Live 3-Role Browser Verification (`Admin` → `Faculty` → `Student`):**
+  - Live QA caught a real section-scoped task assignment bug (frontend dropdown dropped `section_id`, triggering our backend's `403` guard) and a sidebar clipping issue with 15 nav items.
+  - Fixed composite `{batch_id}:{section_id}` scope selection in `FacultyDashboardPage.jsx` and added flex scrolling to `.sidebar`/`.side-nav` in `App.css`.
+  - Re-verified end-to-end across all 3 roles: Admin created `CSE` → `B.Tech CSE 2027` → `Section A`, enrolled student `23CS101`, promoted faculty & granted `Section A only` scope, verified 7+ audit logs; Faculty viewed scoped analytics, exported both Student & Batch CSVs (`HTTP 200`), and assigned `"Solve 3 Graph BFS/DFS Problems"` (`HTTP 201`); Student saw enrollment/privacy banner and marked the task `Completed` with **0 console errors and 0 HTTP 4xx/5xx errors**.
+
+---
+
+## Session 9 — Phase 9 (Production Readiness & Final Quality Assurance)
+**Date:** December 26, 2026  
+**Branch:** `development/v1.1`
+
+### 1. Hardening, Performance & DevOps Implemented
+- **Security & Observability (`backend/app/main.py`, `auth.py`, `oauth.py`, `rate_limiter.py`):**
+  - Added HTTP security headers middleware (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `Content-Security-Policy`, and production `Strict-Transport-Security`), production `https_only` OAuth session cookies, safe global 500 JSON handler, and structured request latency logging (never logging secrets/headers).
+  - Added brute-force rate limiting on `POST /auth/login` (20 req/5m) and `POST /auth/register` (10 req/10m) and `user.is_active` checks across login, JWT dependency, and OAuth.
+  - Added `/health` (with `ai_provider_mode`) and `/health/ready` (`SELECT 1` DB readiness probe) plus backwards-compatible `limit`/`offset` pagination on `/dsa`, `/applications`, and `/college/admin/audit-logs`.
+- **Frontend Optimization & 0-Error Lint (`frontend/`):**
+  - Consolidated `lucide-react` and `recharts` directly into `frontend/package.json`.
+  - Implemented `React.lazy` + `Suspense` route splitting in `App.jsx` and Rollup `manualChunks` (`vendor-react`, `vendor-icons`, `vendor-charts`) in `vite.config.js` — shrinking the main app bundle by **87%** (`520.80 kB` → **`66.86 kB`**, `18.56 kB` gzip, `0` chunk warnings).
+  - Resolved all 5 legacy V1.0 `react-hooks/set-state-in-effect` ESLint errors so `npm run lint` passes with **0 errors, 0 warnings** across the entire repository.
+- **Containers, CI & Documentation:**
+  - Created ARM64/AMD64-compatible `backend/Dockerfile`, `frontend/Dockerfile`, `frontend/nginx.conf`, `docker-compose.yml`, and `.github/workflows/ci.yml`.
+  - Authored `ARCHITECTURE.md`, `DEPLOYMENT.md`, `SECURITY.md`, and `INTERVIEW_GUIDE.md`, and finalized `README.md`, `ROADMAP.md`, and `DEVELOPMENT_LOG.md`.
+
+### 2. Final Verification Results
+- **Backend Automated Suite (`unittest` + PostgreSQL 16):** **46 / 46 tests passing** (`12.49s`), including `test_security_and_production.py` (security headers, `/health/ready`, JWT expiry/tampering, deactivated users, login rate limiting `429`, spoofed PDF rejection, pagination, and realistic 50-problem volume latency of `36.4 ms`).
+- **Frontend ESLint & Production Build:** **0 errors, 0 warnings** repo-wide; `vite build` passed in `7.32s`.
+- **Live End-to-End Browser QA:** Verified all 7 lazy-loaded student modules + desktop (`1440×900`) & mobile (`390×844`) responsive drawer/stacking with **0 console errors and 0 HTTP 4xx/5xx errors**.

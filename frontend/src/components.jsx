@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import {
   AlertCircle, ArrowUpRight, BarChart3, Bell, BookOpen, BriefcaseBusiness, Check,
-  CheckCircle2, ChevronDown, ChevronRight, CircleHelp, Code2, Compass, FileSearch, FileText, LayoutDashboard,
-  Link2, LogOut, Menu, MessageSquareText, MoreHorizontal, Search, Settings, Sparkles, Target,
+  CheckCircle2, ChevronDown, ChevronRight, CircleHelp, ClipboardList, Code2, Compass, FileSearch, FileText, Gauge, GraduationCap, LayoutDashboard,
+  Link2, LogOut, Menu, MessageSquareText, MoreHorizontal, Search, Settings, ShieldCheck, Sparkles, Target,
   X, Zap,
 } from 'lucide-react'
 
 const navigation = [
   { label: 'Dashboard', icon: LayoutDashboard },
+  { label: 'Placement Readiness', icon: Gauge },
   { label: 'DSA Tracker', icon: Code2 },
   { label: 'DSA Analytics', icon: BarChart3 },
   { label: 'AI Assistant', icon: Sparkles },
@@ -19,10 +20,20 @@ const navigation = [
   { label: 'Mock Interviews', icon: MessageSquareText },
   { label: 'Resume & Portfolio', icon: FileText },
   { label: 'Resume Analyzer', icon: FileSearch },
+  { label: 'College Tasks', icon: ClipboardList },
+  { label: 'Faculty Dashboard', icon: GraduationCap, roles: ['faculty', 'admin'] },
+  { label: 'Admin Console', icon: ShieldCheck, roles: ['admin'] },
   { label: 'Settings', icon: Settings },
 ]
 
-export function Sidebar({ page, profile, applicationsCount, onNavigate, open, onClose }) {
+const ROLE_DISPLAY = {
+  student: 'Student account',
+  faculty: 'Faculty Coordinator',
+  admin: 'College Administrator',
+}
+
+export function Sidebar({ page, profile, userRole = 'student', applicationsCount, onNavigate, open, onClose }) {
+  const visibleNav = navigation.filter((item) => !item.roles || item.roles.includes(userRole))
   return (
     <>
       {open && <button className="sidebar-backdrop" aria-label="Close navigation" onClick={onClose} />}
@@ -34,7 +45,7 @@ export function Sidebar({ page, profile, applicationsCount, onNavigate, open, on
         </div>
         <div className="workspace-label">WORKSPACE</div>
         <nav className="side-nav" aria-label="Main navigation">
-          {navigation.map(({ label, icon: Icon }) => (
+          {visibleNav.map(({ label, icon: Icon }) => (
             <button key={label} className={`nav-item ${page === label ? 'active' : ''}`} onClick={() => { onNavigate(label); onClose() }}>
               <Icon size={18} strokeWidth={1.9} /><span>{label}</span>
               {label === 'Applications' && <span className="nav-count">{applicationsCount}</span>}
@@ -49,7 +60,7 @@ export function Sidebar({ page, profile, applicationsCount, onNavigate, open, on
         </div>
         <div className="sidebar-profile">
           <div className="avatar">{profile.name.split(' ').map((part) => part[0]).slice(0, 2).join('')}</div>
-          <div className="profile-copy"><strong>{profile.name}</strong><span>Student account</span></div>
+          <div className="profile-copy"><strong>{profile.name}</strong><span>{ROLE_DISPLAY[userRole] || 'Student account'}</span></div>
           <MoreHorizontal size={19} />
         </div>
       </aside>

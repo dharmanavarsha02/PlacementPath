@@ -1,0 +1,87 @@
+name: PlacementPath CI
+
+on:
+  push:
+    branches: [main, development/v1.1]
+  pull_request:
+    branches: [main, development/v1.1]
+
+jobs:
+  backend-tests:
+    name: Backend Migrations & Automated Tests
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: placementpath_ci
+          POSTGRES_USER: ci_user
+          POSTGRES_PASSWORD: ci_password_only_for_ephemeral_runner
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Apply Alembic migrations
+        working-directory: backend
+        env:
+          DATABASE_URL: postgresql+psycopg://ci_user:ci_password_only_for_ephemeral_runner@127.0.0.1:5432/placementpath_ci
+          JWT_SECRET_KEY: ci-ephemeral-jwt-secret-key-not-used-in-production-0123456789
+          SESSION_SECRET_KEY: ci-ephemeral-session-secret-key-at-least-64-characters-long-0123456789abcdef
+          AI_PROVIDER: fallback
+        run: alembic upgrade head
+
+      - name: Run full backend automated test suite
+        working-directory: backend
+        env:
+          DATABASE_URL: postgresql+psycopg://ci_user:ci_password_only_for_ephemeral_runner@127.0.0.1:5432/placementpath_ci
+          JWT_SECRET_KEY: ci-ephemeral-jwt-secret-key-not-used-in-production-0123456789
+          SESSION_SECRET_KEY: ci-ephemeral-session-secret-key-at-least-64-characters-long-0123456789abcdef
+          AI_PROVIDER: fallback
+        run: python -m unittest discover -s tests -v
+
+  frontend-checks:
+    name: Frontend ESLint & Production Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm install --no-audit --no-fund
+
+      - name: Run ESLint across entire frontend
+        working-directory: frontend
+        run: npm run lint
+
+      - name: Verify Vite production build
+        working-directory: frontend
+        run: npm run build

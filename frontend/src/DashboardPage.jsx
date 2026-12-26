@@ -490,6 +490,18 @@ export function DashboardPage({
       color: 'green',
     },
 
+    'readiness-snapshot': {
+      icon: TrendingUp,
+      detail: 'Readiness snapshot',
+      color: 'purple',
+    },
+
+    'faculty-task-completed': {
+      icon: CheckCircle2,
+      detail: 'College task',
+      color: 'green',
+    },
+
   }
 
 

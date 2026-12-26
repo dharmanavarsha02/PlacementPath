@@ -9,22 +9,25 @@
   z-index: 20;
   display: flex;
   width: 252px;
+  height: 100vh;
+  max-height: 100vh;
   flex-direction: column;
-  padding: 27px 16px 16px;
+  padding: 20px 16px 14px;
   background: #fff;
   border-right: 1px solid #eeeff4;
+  overflow: hidden;
 }
-.brand { display: flex; align-items: center; gap: 10px; padding: 1px 9px 35px; color: #242638; font: 800 17px 'Manrope', sans-serif; letter-spacing: -.7px; }
+.brand { display: flex; align-items: center; gap: 10px; padding: 1px 9px 22px; color: #242638; font: 800 17px 'Manrope', sans-serif; letter-spacing: -.7px; flex: 0 0 auto; }
 .brand-mark { display: grid; width: 30px; height: 30px; place-items: center; border-radius: 9px; color: #fff; background: linear-gradient(145deg, #7367e7, #5043c5); box-shadow: 0 4px 9px #6355d933; }
 .brand-light { color: #7164df; }
-.workspace-label { padding: 0 11px 11px; color: #afb2be; font-size: 9px; font-weight: 700; letter-spacing: 1.15px; }
-.side-nav { display: grid; gap: 4px; }
-.nav-item { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 41px; padding: 0 11px; border: 0; border-radius: 8px; background: transparent; color: #777c8d; text-align: left; font-size: 12px; font-weight: 500; transition: background .15s ease, color .15s ease; }
+.workspace-label { padding: 0 11px 8px; color: #afb2be; font-size: 9px; font-weight: 700; letter-spacing: 1.15px; flex: 0 0 auto; }
+.side-nav { display: flex; flex-direction: column; gap: 2px; flex: 1; min-height: 0; overflow-y: auto; padding-right: 3px; }
+.nav-item { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 36px; flex: 0 0 auto; padding: 0 11px; border: 0; border-radius: 8px; background: transparent; color: #777c8d; text-align: left; font-size: 12px; font-weight: 500; transition: background .15s ease, color .15s ease; }
 .nav-item:hover { color: #5146ba; background: #f7f6ff; }
 .nav-item.active { color: #584bc5; background: #f0efff; font-weight: 600; }
 .nav-item.active svg { color: #6659d8; }
 .nav-count { display: grid; min-width: 20px; height: 20px; place-items: center; margin-left: auto; border-radius: 6px; background: #f3f4f8; color: #85899a; font-size: 10px; }
-.sidebar-spacer { flex: 1; }
+.sidebar-spacer { flex: 0 0 8px; }
 .sidebar-help { display: flex; align-items: center; gap: 10px; margin: 0 1px 14px; padding: 12px 9px; border: 1px solid #eff0f5; border-radius: 9px; color: #898d9b; }
 .help-icon { display: grid; width: 30px; height: 30px; flex: 0 0 auto; place-items: center; border-radius: 8px; background: #f4f3ff; color: #7164df; }
 .sidebar-help div:nth-child(2) { display: grid; gap: 3px; flex: 1; }

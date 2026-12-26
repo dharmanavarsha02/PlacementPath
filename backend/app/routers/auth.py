@@ -1,7 +1,8 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 
+from app.core.rate_limiter import rate_limiter
 from app.database import get_db
 from app.models.user import User
 
@@ -27,6 +28,17 @@ router = APIRouter(
 )
 
 
+LOGIN_RATE_LIMIT_MAX = 20
+LOGIN_RATE_LIMIT_WINDOW = 300
+REGISTER_RATE_LIMIT_MAX = 10
+REGISTER_RATE_LIMIT_WINDOW = 600
+
+
+def _client_key(request: Request, email: str) -> str:
+    ip = request.client.host if request.client else "unknown"
+    return f"{ip}:{email.lower()}"
+
+
 # Register with email and password
 @router.post(
     "/register",
@@ -35,10 +47,23 @@ router = APIRouter(
 )
 def register(
     data: UserRegister,
+    request: Request,
     db: Session = Depends(get_db),
 ):
-
     email = data.email.lower()
+    allowed, retry_after = rate_limiter.check_and_record(
+        bucket="auth_register",
+        user_id=_client_key(request, email),
+        max_requests=REGISTER_RATE_LIMIT_MAX,
+        window_seconds=REGISTER_RATE_LIMIT_WINDOW,
+    )
+    if not allowed:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"Too many registration attempts. Please try again in {retry_after} seconds.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
     name = data.name.strip()
 
     if not name:
@@ -57,6 +82,7 @@ def register(
             detail="Email already registered",
         )
 
+    # Public registration always assigns the least-privileged 'student' role.
     new_user = User(
         name=name,
         email=email,
@@ -64,6 +90,7 @@ def register(
         college=data.college,
         graduation_year=data.graduation_year,
         target_role=data.target_role,
+        role="student",
     )
 
     db.add(new_user)
@@ -91,11 +118,25 @@ def register(
 )
 def login(
     data: UserLogin,
+    request: Request,
     db: Session = Depends(get_db),
 ):
+    email = data.email.lower()
+    allowed, retry_after = rate_limiter.check_and_record(
+        bucket="auth_login",
+        user_id=_client_key(request, email),
+        max_requests=LOGIN_RATE_LIMIT_MAX,
+        window_seconds=LOGIN_RATE_LIMIT_WINDOW,
+    )
+    if not allowed:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"Too many login attempts. Wait {retry_after} seconds and try again.",
+            headers={"Retry-After": str(retry_after)},
+        )
 
     user = db.query(User).filter(
-        User.email == data.email.lower()
+        User.email == email
     ).first()
 
     # Reject missing users, passwordless accounts,
@@ -112,6 +153,12 @@ def login(
             status_code=401,
             detail="Invalid email or password",
             headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This account has been deactivated. Contact your administrator.",
         )
 
     access_token = create_access_token(user.id)

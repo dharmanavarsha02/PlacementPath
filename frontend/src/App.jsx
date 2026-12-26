@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { Sparkles } from 'lucide-react'
 
 import {
@@ -14,18 +14,23 @@ import {
 } from './data.js'
 
 import DashboardPage from './DashboardPage.jsx'
-import RoadmapPage from './RoadmapPage.jsx'
-import DsaPage from './DsaPage.jsx'
-import DsaAnalyticsPage from './DsaAnalyticsPage.jsx'
-import AiAssistantPage from './AiAssistantPage.jsx'
-import CodingProfilesPage from './CodingProfilesPage.jsx'
-import SkillsPage from './SkillsPage.jsx'
-import ApplicationsPage from './ApplicationsPage.jsx'
-import JobsPage from './JobsPage.jsx'
-import InterviewsPage from './InterviewsPage.jsx'
-import ResumePage from './ResumePage.jsx'
-import ResumeAnalyzerPage from './ResumeAnalyzerPage.jsx'
-import SettingsPage from './SettingsPage.jsx'
+
+const ReadinessPage = lazy(() => import('./ReadinessPage.jsx'))
+const RoadmapPage = lazy(() => import('./RoadmapPage.jsx'))
+const DsaPage = lazy(() => import('./DsaPage.jsx'))
+const DsaAnalyticsPage = lazy(() => import('./DsaAnalyticsPage.jsx'))
+const AiAssistantPage = lazy(() => import('./AiAssistantPage.jsx'))
+const CodingProfilesPage = lazy(() => import('./CodingProfilesPage.jsx'))
+const SkillsPage = lazy(() => import('./SkillsPage.jsx'))
+const ApplicationsPage = lazy(() => import('./ApplicationsPage.jsx'))
+const JobsPage = lazy(() => import('./JobsPage.jsx'))
+const InterviewsPage = lazy(() => import('./InterviewsPage.jsx'))
+const ResumePage = lazy(() => import('./ResumePage.jsx'))
+const ResumeAnalyzerPage = lazy(() => import('./ResumeAnalyzerPage.jsx'))
+const CollegeTasksPage = lazy(() => import('./CollegeTasksPage.jsx'))
+const FacultyDashboardPage = lazy(() => import('./FacultyDashboardPage.jsx'))
+const AdminConsolePage = lazy(() => import('./AdminConsolePage.jsx'))
+const SettingsPage = lazy(() => import('./SettingsPage.jsx'))
 
 import {
   getCurrentUser,
@@ -396,15 +401,14 @@ function Workspace({
   // ==========================================
 
   useEffect(() => {
-
-    if (settingsLoadError) {
-
+    if (!settingsLoadError) return undefined
+    const timer = window.setTimeout(() => {
       notify(
         'Unable to load saved preferences. You can retry from Settings.',
         'error'
       )
-    }
-
+    }, 0)
+    return () => window.clearTimeout(timer)
   }, [settingsLoadError, notify])
 
 
@@ -1087,6 +1091,10 @@ function Workspace({
 
     Dashboard: dashboardContent,
 
+    'Placement Readiness':
+
+      <ReadinessPage {...sharedProps} />,
+
     'DSA Tracker':
 
       <DsaPage {...sharedProps} />,
@@ -1131,6 +1139,22 @@ function Workspace({
 
       <ResumeAnalyzerPage {...sharedProps} />,
 
+    'College Tasks':
+
+      <CollegeTasksPage {...sharedProps} />,
+
+    'Faculty Dashboard':
+
+      user.role === 'faculty' || user.role === 'admin'
+        ? <FacultyDashboardPage {...sharedProps} />
+        : dashboardContent,
+
+    'Admin Console':
+
+      user.role === 'admin'
+        ? <AdminConsolePage {...sharedProps} />
+        : dashboardContent,
+
     Settings:
 
       <SettingsPage {...sharedProps} />,
@@ -1162,6 +1186,8 @@ function Workspace({
         page={page}
 
         profile={data.profile}
+
+        userRole={user.role || 'student'}
 
         applicationsCount={activeApplications}
 
@@ -1205,7 +1231,9 @@ function Workspace({
 
         >
 
-          {pages[page] || dashboardContent}
+          <Suspense fallback={<div className="page-loading">Loading module...</div>}>
+            {pages[page] || dashboardContent}
+          </Suspense>
 
         </main>
 

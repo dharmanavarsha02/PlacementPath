@@ -76,6 +76,11 @@ def complete_oauth_login(
         if identity:
 
             user = identity.user
+            if not user.is_active:
+                raise HTTPException(
+                    status_code=403,
+                    detail="This account has been deactivated."
+                )
 
         else:
 
@@ -96,7 +101,8 @@ def complete_oauth_login(
             user = User(
                 name=name,
                 email=email,
-                hashed_password=None
+                hashed_password=None,
+                role="student",
             )
 
             db.add(user)

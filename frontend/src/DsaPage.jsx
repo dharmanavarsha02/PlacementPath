@@ -181,10 +181,11 @@ export default function DsaPage({
 
     async function loadProblems() {
 
-      setLoading(true)
-      setError('')
-
       try {
+
+        if (!token) {
+          throw new Error('Please log in again.')
+        }
 
         const result = await getDsaProblems(token)
 
@@ -193,6 +194,7 @@ export default function DsaPage({
           setDatabaseProblems(
             result.map(formatProblem)
           )
+          setError('')
 
         }
 
@@ -211,12 +213,7 @@ export default function DsaPage({
       }
     }
 
-    if (token) {
-      loadProblems()
-    } else {
-      setError('Please log in again.')
-      setLoading(false)
-    }
+    loadProblems()
 
     return () => {
       active = false

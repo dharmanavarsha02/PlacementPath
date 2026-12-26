@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session
 from sqlalchemy import select
 
@@ -39,6 +39,8 @@ def create_application(
 
 @router.get("", response_model=list[ApplicationResponse])
 def get_applications(
+    limit: int = Query(default=200, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
@@ -46,6 +48,8 @@ def get_applications(
         select(Application)
         .where(Application.user_id == current_user.id)
         .order_by(Application.application_date.desc())
+        .limit(limit)
+        .offset(offset)
     )
 
     return db.scalars(statement).all()

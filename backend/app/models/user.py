@@ -4,12 +4,15 @@ from datetime import datetime
 from typing import TYPE_CHECKING
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     DateTime,
+    ForeignKey,
     Integer,
     String,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -27,6 +30,7 @@ if TYPE_CHECKING:
     from .resume_analysis import ResumeAnalysis
     from .mock_interview import MockInterviewSession
     from .job_opportunity import SavedOpportunity
+    from .readiness_snapshot import ReadinessSnapshot
 
 
 class User(Base):
@@ -49,6 +53,10 @@ class User(Base):
         CheckConstraint(
             "graduation_year IS NULL OR graduation_year BETWEEN 1900 AND 2100",
             name="ck_users_graduation_year_range",
+        ),
+        CheckConstraint(
+            "role IN ('student', 'faculty', 'admin')",
+            name="ck_users_role_valid",
         ),
     )
 
@@ -86,6 +94,27 @@ class User(Base):
 
     target_role: Mapped[str | None] = mapped_column(
         String(150),
+    )
+
+    role: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False,
+        default="student",
+        server_default=text("'student'"),
+        index=True,
+    )
+
+    college_id: Mapped[int | None] = mapped_column(
+        ForeignKey("colleges.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+
+    is_active: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=True,
+        server_default=text("true"),
     )
 
     created_at: Mapped[datetime] = mapped_column(
@@ -164,6 +193,12 @@ class User(Base):
     )
 
     saved_opportunities: Mapped[list[SavedOpportunity]] = relationship(
+        back_populates="user",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
+    readiness_snapshots: Mapped[list[ReadinessSnapshot]] = relationship(
         back_populates="user",
         cascade="all, delete-orphan",
         passive_deletes=True,
