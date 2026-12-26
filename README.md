@@ -90,12 +90,20 @@ Or run the entire stack via Docker Compose (see [`DEPLOYMENT.md`](DEPLOYMENT.md)
 
 ---
 
-## Verification Results
+## Verification Results & Project Metrics
 
-- **Backend Automated Tests (`unittest` + PostgreSQL 16 transactional savepoints):** **46 / 46 passing** (`12.49s`) across 9 test suites (`test_coding_profiles`, `test_leetcode_service`, `test_dsa_analytics`, `test_ai_assistant`, `test_resume_analyzer`, `test_mock_interview`, `test_job_discovery`, `test_readiness`, `test_college_platform`, `test_security_and_production`).
+### Codebase & Architecture Statistics
+- **Source Files & LOC:** **145** source files (**50,789** lines of code across backend Python, Alembic migrations, automated tests, React JSX, and CSS; **157** files / **52,101** lines including docs & DevOps configs)
+- **REST API Surface:** **125** HTTP endpoints across **96** OpenAPI paths
+- **Database Schema:** **36** PostgreSQL domain tables (`37` including `alembic_version`) managed by **13** reviewed Alembic migrations
+- **Frontend Modules:** **18** React pages (code-split via `React.lazy` + Rollup `manualChunks`)
+
+### Automated & Live Verification
+- **Backend Automated Tests (`unittest` + PostgreSQL 16 transactional savepoints):** **46 / 46 passing** (`11.62s`) across 10 test modules (`test_coding_profiles`, `test_leetcode_service`, `test_dsa_analytics`, `test_ai_assistant`, `test_resume_analyzer`, `test_mock_interview`, `test_job_discovery`, `test_readiness`, `test_college_platform`, `test_security_and_production`).
 - **Frontend ESLint (`cd frontend && npm run lint`):** **0 errors, 0 warnings** across the entire repository.
 - **Frontend Production Build (`cd frontend && npm run build`):** **PASS** (`7.32s`, `0` chunk-size warnings, main app chunk `66.86 kB` / `18.56 kB` gzip).
-- **Live Browser End-to-End QA:** Verified across all 9 phases, all 3 roles (`Admin`, `Faculty`, `Student`), lazy-loaded navigation, and desktop (`1440×900`) + mobile (`390×844`) viewports with **0 console errors** and **0 HTTP 4xx/5xx errors**.
+- **Live Browser End-to-End QA:** Verified across all 9 phases, all 3 roles (`Admin`, `Faculty`, `Student`), all 11 core application views, and desktop (`1440×900`) + mobile (`390×844`) viewports with **0 console errors** and **0 HTTP 4xx/5xx errors**.
+- **Docker Verification Status:** Multi-arch (`linux/arm64` + `linux/amd64`) Dockerfiles and `docker-compose.yml` are prepared and reviewed; Docker Engine is not installed on the local development host, so live `docker compose up --build` execution remains pending verification on a Docker-enabled host.
 
 ---
 
