@@ -1,3 +1,5 @@
+from datetime import datetime, timedelta, timezone
+
 from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy.orm import Session
 from sqlalchemy import select
@@ -43,6 +45,15 @@ def record_dsa_completion(
     completion_id = db.execute(statement).scalar_one_or_none()
 
     if completion_id is not None:
+        if problem.next_revision_at is None:
+            initial_days = {"Easy": 7, "Medium": 3, "Hard": 2}.get(
+                problem.difficulty,
+                3,
+            )
+            problem.next_revision_at = datetime.now(timezone.utc) + timedelta(
+                days=initial_days
+            )
+
         activity = Activity(
             user_id=problem.user_id,
             activity_type="problem-solved",

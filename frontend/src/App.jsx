@@ -16,10 +16,15 @@ import {
 import DashboardPage from './DashboardPage.jsx'
 import RoadmapPage from './RoadmapPage.jsx'
 import DsaPage from './DsaPage.jsx'
+import DsaAnalyticsPage from './DsaAnalyticsPage.jsx'
+import AiAssistantPage from './AiAssistantPage.jsx'
+import CodingProfilesPage from './CodingProfilesPage.jsx'
 import SkillsPage from './SkillsPage.jsx'
 import ApplicationsPage from './ApplicationsPage.jsx'
+import JobsPage from './JobsPage.jsx'
 import InterviewsPage from './InterviewsPage.jsx'
 import ResumePage from './ResumePage.jsx'
+import ResumeAnalyzerPage from './ResumeAnalyzerPage.jsx'
 import SettingsPage from './SettingsPage.jsx'
 
 import {
@@ -1086,6 +1091,18 @@ function Workspace({
 
       <DsaPage {...sharedProps} />,
 
+    'DSA Analytics':
+
+      <DsaAnalyticsPage {...sharedProps} />,
+
+    'AI Assistant':
+
+      <AiAssistantPage {...sharedProps} />,
+
+    'Coding Profiles':
+
+      <CodingProfilesPage {...sharedProps} />,
+
     Skills:
 
       <SkillsPage {...sharedProps} />,
@@ -1093,6 +1110,10 @@ function Workspace({
     'Learning Roadmap':
 
       <RoadmapPage {...sharedProps} />,
+
+    'Job Discovery':
+
+      <JobsPage {...sharedProps} />,
 
     Applications:
 
@@ -1105,6 +1126,10 @@ function Workspace({
     'Resume & Portfolio':
 
       <ResumePage {...sharedProps} />,
+
+    'Resume Analyzer':
+
+      <ResumeAnalyzerPage {...sharedProps} />,
 
     Settings:
 
@@ -1165,43 +1190,9 @@ function Workspace({
 
           onNavigate={setPage}
 
+          onLogout={onLogout}
+
         />
-
-
-        {/* Logout button */}
-
-        <div
-
-          style={{
-            display: 'flex',
-            justifyContent: 'flex-end',
-            padding: '12px 24px',
-          }}
-
-        >
-
-          <button
-
-            type="button"
-
-            onClick={onLogout}
-
-            style={{
-              background: '#6c4fc8',
-              color: 'white',
-              border: 'none',
-              borderRadius: '8px',
-              padding: '10px 20px',
-              cursor: 'pointer',
-            }}
-
-          >
-
-            Logout
-
-          </button>
-
-        </div>
 
 
         {/* Main page content */}

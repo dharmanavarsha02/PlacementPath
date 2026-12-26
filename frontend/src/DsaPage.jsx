@@ -145,6 +145,7 @@ export default function DsaPage({
   notify,
   search,
   token,
+  onNavigate,
   refreshDsaProblems,
   refreshActivities,
 }) {
@@ -441,15 +442,24 @@ export default function DsaPage({
         title="DSA Tracker"
         description="Keep your problem-solving journey organized and on track."
         action={
-          <Button
-            icon={Plus}
-            disabled={
-              loading || saving || Boolean(error)
-            }
-            onClick={() => setDialog({})}
-          >
-            Add problem
-          </Button>
+          <div className="heading-actions">
+            <Button
+              variant="secondary"
+              icon={Target}
+              onClick={() => onNavigate?.('DSA Analytics')}
+            >
+              View analytics
+            </Button>
+            <Button
+              icon={Plus}
+              disabled={
+                loading || saving || Boolean(error)
+              }
+              onClick={() => setDialog({})}
+            >
+              Add problem
+            </Button>
+          </div>
         }
       />
 

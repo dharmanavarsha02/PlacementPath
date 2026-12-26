@@ -21,6 +21,12 @@ if TYPE_CHECKING:
     from .roadmap_task import RoadmapTask
     from .skill import Skill
     from .oauth_identity import OAuthIdentity
+    from .coding_profile import CodingProfile
+    from .dsa_target import DSATarget
+    from .ai_chat import AIChatSession
+    from .resume_analysis import ResumeAnalysis
+    from .mock_interview import MockInterviewSession
+    from .job_opportunity import SavedOpportunity
 
 
 class User(Base):
@@ -121,6 +127,43 @@ class User(Base):
     # ==========================================
 
     oauth_identities: Mapped[list[OAuthIdentity]] = relationship(
+        back_populates="user",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
+    coding_profiles: Mapped[list[CodingProfile]] = relationship(
+        back_populates="user",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
+    dsa_target: Mapped[DSATarget | None] = relationship(
+        back_populates="user",
+        uselist=False,
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
+    ai_chat_sessions: Mapped[list[AIChatSession]] = relationship(
+        back_populates="user",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
+    resume_analyses: Mapped[list[ResumeAnalysis]] = relationship(
+        back_populates="user",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
+    mock_interview_sessions: Mapped[list[MockInterviewSession]] = relationship(
+        back_populates="user",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
+    saved_opportunities: Mapped[list[SavedOpportunity]] = relationship(
         back_populates="user",
         cascade="all, delete-orphan",
         passive_deletes=True,
