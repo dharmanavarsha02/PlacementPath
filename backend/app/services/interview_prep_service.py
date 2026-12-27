@@ -27,11 +27,16 @@ INTERVIEW_CATEGORIES: tuple[str, ...] = (
     "Mixed",
     "Java",
     "DSA",
+    "OOP",
     "DBMS",
     "OS",
     "Computer Networks",
-    "OOP",
+    "Software Development",
+    "Project-Based",
+    "HR",
+    "Behavioral",
     "Behavioral & HR",
+    "JAM & Communication",
 )
 
 RUBRIC_NOTE = (
@@ -517,6 +522,180 @@ INTERVIEW_QUESTION_BANK: tuple[QuestionTemplate, ...] = (
         reference_answer=(
             "Connect your genuine engineering interests to the role's day-to-day work, back up 2 core strengths with concrete evidence from your projects and DSA preparation, "
             "and share one honest growth area (e.g., deepening distributed system design or advanced DP) alongside the specific steps you're already taking to improve it."
+        ),
+    ),
+    # ---------------- SOFTWARE DEVELOPMENT ----------------
+    QuestionTemplate(
+        key="swdev-rest-api-idempotency-status",
+        category="Software Development",
+        difficulty="Intermediate",
+        roles=("Software Developer", "Software Engineer", "Backend Developer", "Full Stack Developer"),
+        question="How do you design clean, reliable REST APIs? Explain idempotency, proper HTTP status codes, and input validation.",
+        concepts=(
+            ConceptSpec("Idempotent methods (GET, PUT, DELETE vs POST)", ("idempotent", "put", "post", "get", "delete", "retry")),
+            ConceptSpec("Accurate HTTP status codes (200/201/204/400/401/403/404/409/422)", ("200", "201", "400", "401", "403", "404", "409", "422", "status code")),
+            ConceptSpec("Schema validation & consistent error payloads", ("validation", "schema", "pydantic", "error", "payload")),
+            ConceptSpec("Pagination, filtering & statelessness", ("pagination", "stateless", "limit", "offset", "filter")),
+        ),
+        reference_answer=(
+            "Well-designed REST APIs model resources clearly, remain stateless, and enforce strict schema validation at the boundary. "
+            "GET, PUT, and DELETE are idempotent so safe client retries do not duplicate state, while POST creates resources (201) or uses an idempotency key. "
+            "Return semantic HTTP codes (401 unauthenticated, 403 forbidden, 404 not found, 409 conflict, 422 validation error) and paginate collection endpoints."
+        ),
+    ),
+    QuestionTemplate(
+        key="swdev-git-testing-ci",
+        category="Software Development",
+        difficulty="Beginner",
+        roles=(),
+        question="Walk through your software engineering workflow using Git branches, automated testing, and code reviews.",
+        concepts=(
+            ConceptSpec("Feature branches & clean pull requests", ("branch", "pull request", "pr", "commit", "merge", "git")),
+            ConceptSpec("Unit vs integration testing pyramid", ("unit test", "integration", "test", "automated", "regression")),
+            ConceptSpec("CI pipeline linting & build gates", ("ci", "github actions", "lint", "build", "pipeline")),
+            ConceptSpec("Code review & rollback safety", ("review", "rollback", "revert", "migration")),
+        ),
+        reference_answer=(
+            "I develop changes on isolated feature branches with focused commits, write unit and integration tests covering happy paths and edge cases, "
+            "and rely on CI checks (lint, tests, production build) before opening a pull request for review. "
+            "Database changes use versioned migrations with safe rollbacks so production remains recoverable."
+        ),
+    ),
+    # ---------------- PROJECT-BASED ----------------
+    QuestionTemplate(
+        key="project-architecture-tradeoffs",
+        category="Project-Based",
+        difficulty="Intermediate",
+        roles=(),
+        question="Walk me through the architecture of your strongest project. What design trade-offs did you make and what would you improve at 10x scale?",
+        concepts=(
+            ConceptSpec("End-to-end architecture (client, API, database, auth)", ("architecture", "frontend", "backend", "database", "api", "auth")),
+            ConceptSpec("Concrete personal ownership & contributions", ("i built", "i designed", "implemented", "my role", "owned")),
+            ConceptSpec("Explicit technical trade-off & reasoning", ("trade-off", "tradeoff", "chose", "because", "alternative", "instead of")),
+            ConceptSpec("Scaling bottleneck & concrete next improvement", ("scale", "index", "cache", "redis", "queue", "bottleneck", "latency")),
+        ),
+        reference_answer=(
+            "Start with a 30-second problem statement and component flow (client → API/service layer → relational database). "
+            "Highlight the modules you personally designed, explain one real trade-off (e.g., PostgreSQL JSONB + relational FKs over NoSQL for transactional integrity), "
+            "and identify realistic 10x scaling improvements like query indexing, Redis caching, and background workers."
+        ),
+    ),
+    QuestionTemplate(
+        key="project-hardest-bug-debugged",
+        category="Project-Based",
+        difficulty="Intermediate",
+        roles=(),
+        question="Describe the hardest technical bug or failure you encountered in one of your projects and how you diagnosed and fixed it.",
+        concepts=(
+            ConceptSpec("Clear symptom & reproduction steps", ("symptom", "reproduce", "error", "bug", "failed", "crash")),
+            ConceptSpec("Systematic root-cause diagnosis (logs, profiler, tests)", ("root cause", "logs", "debug", "trace", "inspect", "isolated")),
+            ConceptSpec("Permanent fix & preventive test/guardrail", ("fixed", "test", "prevent", "constraint", "validation", "regression")),
+        ),
+        reference_answer=(
+            "State the observable failure and how you reproduced it reliably, explain the hypothesis-driven investigation (logs, DB constraints, network traces) "
+            "that isolated the root cause rather than masking symptoms, and conclude with the clean fix plus the automated test or constraint added to prevent regressions."
+        ),
+    ),
+    # ---------------- HR ----------------
+    QuestionTemplate(
+        key="hr-self-introduction",
+        category="HR",
+        difficulty="Beginner",
+        roles=(),
+        question="Tell me about yourself in 60–90 seconds tailored for a software developer placement interview.",
+        concepts=(
+            ConceptSpec("Academic background & core technical focus", ("b.tech", "computer science", "student", "degree", "software", "engineering")),
+            ConceptSpec("1–2 concrete projects or engineering highlights", ("project", "built", "developed", "api", "application", "stack")),
+            ConceptSpec("Preparation discipline & role alignment", ("dsa", "problem solving", "role", "excited", "looking forward", "team")),
+        ),
+        reference_answer=(
+            "Follow a Present → Proof → Future structure: introduce your degree and engineering focus, highlight 1–2 real projects and technical strengths "
+            "with your specific contributions, and close by explaining why this role matches the systems and impact you want to build."
+        ),
+    ),
+    QuestionTemplate(
+        key="hr-strengths-growth-areas",
+        category="HR",
+        difficulty="Beginner",
+        roles=(),
+        question="What are your biggest strengths and one genuine area of improvement you are actively working on?",
+        concepts=(
+            ConceptSpec("Evidence-backed strength from real work", ("strength", "example", "project", "consistent", "debug", "built")),
+            ConceptSpec("Honest non-cliché growth area", ("weakness", "improve", "learning", "working on", "gap", "challenge")),
+            ConceptSpec("Concrete active improvement habit", ("practice", "daily", "feedback", "review", "currently", "steps")),
+        ),
+        reference_answer=(
+            "Pick 2 genuine strengths backed by real examples (e.g., structured debugging and clean API design). "
+            "For your growth area, avoid clichés—name a real skill you are sharpening (e.g., speaking concisely under interview time pressure or optimizing DP transitions) "
+            "and share the measurable routine you use to improve it."
+        ),
+    ),
+    # ---------------- BEHAVIORAL ----------------
+    QuestionTemplate(
+        key="behav-deadline-pressure-star",
+        category="Behavioral",
+        difficulty="Intermediate",
+        roles=(),
+        question="Tell me about a time you faced a tight deadline or unexpected scope change on a project. How did you handle it?",
+        concepts=(
+            ConceptSpec("Situation & stakes clearly framed (S/T)", ("situation", "deadline", "project", "scope", "team", "goal")),
+            ConceptSpec("Prioritization & trade-off actions you took (A)", ("prioritized", "mvp", "communicated", "split", "focused", "action")),
+            ConceptSpec("Concrete outcome & takeaway (R)", ("result", "delivered", "on time", "learned", "outcome")),
+        ),
+        reference_answer=(
+            "Use the STAR method: describe the project deadline and sudden constraint, explain how you triaged must-have deliverables vs. nice-to-haves "
+            "and communicated transparently with teammates, and finish with the verified outcome and what you changed in your planning afterward."
+        ),
+    ),
+    QuestionTemplate(
+        key="behav-team-disagreement-star",
+        category="Behavioral",
+        difficulty="Intermediate",
+        roles=(),
+        question="Describe a technical disagreement you had with a teammate. How did you resolve it constructively?",
+        concepts=(
+            ConceptSpec("Objective context without blaming teammates", ("teammate", "disagreed", "approach", "design", "option")),
+            ConceptSpec("Data/prototype-driven evaluation & active listening", ("listened", "compared", "benchmark", "pros and cons", "trade-off", "prototype")),
+            ConceptSpec("Aligned resolution & team outcome", ("agreed", "resolved", "compromise", "result", "learned")),
+        ),
+        reference_answer=(
+            "Focus on the technical problem rather than personalities: explain both approaches fairly, describe how you compared concrete criteria "
+            "(maintainability, latency, timeline) or built a small proof-of-concept, and share how the team aligned and delivered the final solution."
+        ),
+    ),
+    # ---------------- JAM & COMMUNICATION ----------------
+    QuestionTemplate(
+        key="jam-ai-software-engineering",
+        category="JAM & Communication",
+        difficulty="Beginner",
+        roles=(),
+        question="JAM (Just-A-Minute): Deliver a structured 60-second response on 'How should software engineers use AI coding assistants responsibly?'",
+        concepts=(
+            ConceptSpec("Clear opening thesis / stance", ("thesis", "believe", "ai", "assistants", "productivity", "tool")),
+            ConceptSpec("2–3 structured supporting points (speed vs verification)", ("first", "second", "verify", "test", "security", "review", "hallucination")),
+            ConceptSpec("Concise concluding takeaway", ("conclusion", "summary", "therefore", "overall", "responsible")),
+        ),
+        reference_answer=(
+            "Open with a crisp 1-sentence thesis: AI assistants accelerate boilerplate and exploration, but engineers remain accountable for correctness and security. "
+            "Support with two concrete points: always verify generated code with tests/code review, and never paste secrets or unverified claims into prompts. "
+            "Close with a clear takeaway summarizing disciplined engineering ownership."
+        ),
+    ),
+    QuestionTemplate(
+        key="jam-explaining-tech-to-nontech",
+        category="JAM & Communication",
+        difficulty="Intermediate",
+        roles=(),
+        question="JAM / Communication: Explain 'What an API and Database Index do' to a non-technical stakeholder in under 90 seconds.",
+        concepts=(
+            ConceptSpec("Accessible real-world analogy (menu/waiter, book index)", ("analogy", "like", "waiter", "menu", "book", "table of contents", "example")),
+            ConceptSpec("Plain-language business benefit (speed, reliability)", ("faster", "seconds", "reliable", "connect", "search", "user")),
+            ConceptSpec("Zero unnecessary jargon & clean closing", ("simply", "means", "summary", "overall", "result")),
+        ),
+        reference_answer=(
+            "Use familiar analogies: an API is like a restaurant waiter carrying structured orders between the customer (app) and kitchen (server), "
+            "while a database index is like the index at the back of a textbook—letting the system jump straight to the right page instead of flipping every page. "
+            "Connect both to business value: faster load times and safer integration between apps."
         ),
     ),
 )

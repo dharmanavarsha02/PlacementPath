@@ -29,7 +29,9 @@ from app.models.user import User
 from app.models.user_settings import UserSettings
 from app.schemas.onboarding import (
     ActionableDailyTaskResponse,
+    CareerPulseEventItem,
     CurrentFocusResponse,
+    DashboardCareerPulseResponse,
     ExternalProfilesStepPayload,
     MentorDailyAdviceResponse,
     OnboardingCompleteResponse,
@@ -813,6 +815,119 @@ def build_today_command_centre(
         else None
     )
 
+    # Compact Phase 6 Career Pulse for Dashboard
+    from app.models.application import Application
+    from app.models.career import CompanyPrepPlan, ResumeBuilderVersion
+    from app.models.job_opportunity import SavedOpportunity
+    from app.models.resume_analysis import ResumeAnalysis
+    from app.services.readiness_service import compute_placement_readiness
+
+    horizon = today + timedelta(days=30)
+    user_apps = list(
+        db.scalars(select(Application).where(Application.user_id == user.id)).all()
+    )
+    upcoming_deadlines: list[CareerPulseEventItem] = []
+    scheduled_interviews: list[CareerPulseEventItem] = []
+    for a in user_apps:
+        if a.status in ("Rejected", "Withdrawn"):
+            continue
+        if a.interview_date is not None and today <= a.interview_date.date() <= horizon:
+            scheduled_interviews.append(
+                CareerPulseEventItem(
+                    application_id=a.id,
+                    company_name=a.company_name,
+                    job_role=a.job_role,
+                    event_type="interview",
+                    event_date=a.interview_date.date().isoformat(),
+                    status=a.status,
+                )
+            )
+        elif a.status in ("Interview", "Interview scheduled", "Assessment scheduled"):
+            scheduled_interviews.append(
+                CareerPulseEventItem(
+                    application_id=a.id,
+                    company_name=a.company_name,
+                    job_role=a.job_role,
+                    event_type="interview",
+                    event_date=(a.deadline or a.application_date).isoformat(),
+                    status=a.status,
+                )
+            )
+        if a.deadline is not None and today <= a.deadline <= horizon:
+            upcoming_deadlines.append(
+                CareerPulseEventItem(
+                    application_id=a.id,
+                    company_name=a.company_name,
+                    job_role=a.job_role,
+                    event_type="deadline",
+                    event_date=a.deadline.isoformat(),
+                    status=a.status,
+                )
+            )
+    upcoming_deadlines.sort(key=lambda item: item.event_date)
+    scheduled_interviews.sort(key=lambda item: item.event_date)
+
+    portfolio_row = db.scalar(select(Portfolio).where(Portfolio.user_id == user.id))
+    builder_count = (
+        db.scalar(
+            select(func.count(ResumeBuilderVersion.id)).where(
+                ResumeBuilderVersion.user_id == user.id
+            )
+        )
+        or 0
+    )
+    latest_ra = db.scalar(
+        select(ResumeAnalysis)
+        .where(ResumeAnalysis.user_id == user.id)
+        .order_by(ResumeAnalysis.version_number.desc(), ResumeAnalysis.id.desc())
+        .limit(1)
+    )
+    if builder_count == 0 and not (portfolio_row and portfolio_row.resume_name):
+        resume_priority = "Build your first ATS-friendly resume or upload a PDF in My Profile."
+    elif latest_ra and latest_ra.missing_skills:
+        resume_priority = (
+            f"Resume v{latest_ra.version_number} ({latest_ra.overall_score}/100) — "
+            f"build missing skill(s): {', '.join(latest_ra.missing_skills[:3])}."
+        )
+    else:
+        resume_priority = "Run Resume Analysis -> JD Match before your next application."
+
+    saved_opps_count = (
+        db.scalar(
+            select(func.count(SavedOpportunity.id)).where(
+                SavedOpportunity.user_id == user.id
+            )
+        )
+        or 0
+    )
+    company_plans = list(
+        db.scalars(
+            select(CompanyPrepPlan)
+            .where(CompanyPrepPlan.user_id == user.id)
+            .order_by(CompanyPrepPlan.updated_at.desc())
+            .limit(2)
+        ).all()
+    )
+    readiness_snap = compute_placement_readiness(db, user, persist_snapshot=False)
+
+    career_pulse = DashboardCareerPulseResponse(
+        upcoming_deadlines=upcoming_deadlines[:3],
+        scheduled_interviews=scheduled_interviews[:3],
+        resume_priority=resume_priority,
+        saved_opportunities_count=int(saved_opps_count),
+        active_company_plans=[
+            {
+                "id": p.id,
+                "company_name": p.company_name,
+                "role_title": p.role_title,
+                "target_date": p.target_date.isoformat() if p.target_date else None,
+            }
+            for p in company_plans
+        ],
+        readiness_score=readiness_snap.overall_score,
+        readiness_band=readiness_snap.readiness_band,
+    )
+
     return TodayCommandCentreResponse(
         today_date=today,
         student_name=user.name,
@@ -856,4 +971,5 @@ def build_today_command_centre(
             suggested_next_action=next_action,
             target_page=target_page,
         ),
+        career_pulse=career_pulse,
     )

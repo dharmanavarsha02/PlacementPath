@@ -1789,6 +1789,182 @@ export async function getMentorWeeklyReview(token) {
 }
 
 
+// ==========================================
+// PHASE 6: UNIFIED CAREER CONSOLIDATION API
+// ==========================================
+
+export async function getCareerOverview(token) {
+  return apiRequest('/career/overview', {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${token}` },
+  })
+}
+
+export async function updateCareerProfile(token, payload) {
+  return apiRequest('/career/profile', {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function getResumeVersions(token) {
+  return apiRequest('/career/resumes', {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${token}` },
+  })
+}
+
+export async function createResumeVersion(token, payload) {
+  return apiRequest('/career/resumes', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function updateResumeVersion(token, versionId, payload) {
+  return apiRequest(`/career/resumes/${versionId}`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function deleteResumeVersion(token, versionId) {
+  return apiRequest(`/career/resumes/${versionId}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${token}` },
+  })
+}
+
+export async function exportResumePdf(token, versionId) {
+  const response = await fetch(`${API_BASE_URL}/career/resumes/${versionId}/export-pdf`, {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  if (!response.ok) {
+    let msg = 'Unable to export resume PDF.'
+    try {
+      const err = await response.json()
+      if (err?.detail) msg = err.detail
+    } catch {
+      // ignore non-json
+    }
+    throw new Error(msg)
+  }
+  return response.blob()
+}
+
+export async function generateResumeSuggestions(token, versionId) {
+  return apiRequest(`/career/resumes/${versionId}/suggestions`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+  })
+}
+
+export async function decideResumeSuggestion(token, versionId, suggestionId, payload) {
+  return apiRequest(`/career/resumes/${versionId}/suggestions/${suggestionId}/decision`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function matchResumeWithJd(token, payload) {
+  return apiRequest('/career/jd-match', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function getProjectWorkspace(token) {
+  return apiRequest('/career/projects/workspace', {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${token}` },
+  })
+}
+
+export async function importMilestoneToProject(token, milestoneId) {
+  return apiRequest(`/career/projects/import-milestone/${milestoneId}`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+  })
+}
+
+export async function addProjectToResume(token, projectId, payload) {
+  return apiRequest(`/career/projects/${projectId}/add-to-resume`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function getInterviewStudio(token, category = null) {
+  const qs = category && category !== 'All' ? `?category=${encodeURIComponent(category)}` : ''
+  return apiRequest(`/career/interview-studio${qs}`, {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${token}` },
+  })
+}
+
+export async function submitInterviewPracticeAttempt(token, payload) {
+  return apiRequest('/career/interview-studio/attempt', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function getCompanyPrepPlans(token) {
+  return apiRequest('/career/company-prep', {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${token}` },
+  })
+}
+
+export async function createCompanyPrepPlan(token, payload) {
+  return apiRequest('/career/company-prep', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function deleteCompanyPrepPlan(token, planId) {
+  return apiRequest(`/career/company-prep/${planId}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${token}` },
+  })
+}
+
+
+
 
 
 

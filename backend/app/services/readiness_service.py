@@ -5,11 +5,14 @@ from datetime import date, datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.models.career import InterviewQuestionAttempt, ResumeBuilderVersion
 from app.models.coding_profile import CodingProfile
 from app.models.job_opportunity import SavedOpportunity
 from app.models.portfolio import Certification, Portfolio
+from app.models.preparation import CodingProblemAttempt, CommunicationSession, DevelopmentMilestone, TopicResourceProgress
 from app.models.readiness_snapshot import ReadinessSnapshot
 from app.models.resume_analysis import ResumeAnalysis
+from app.models.student_profile import StudentProfile
 from app.models.user import User
 from app.schemas.readiness import (
     PillarMetricItem,
@@ -133,13 +136,72 @@ def compute_placement_readiness(
             select(SavedOpportunity).where(SavedOpportunity.user_id == user.id)
         ).all()
     )
+    student_profile = db.scalar(
+        select(StudentProfile).where(StudentProfile.user_id == user.id)
+    )
+    enabled_tracks = set(
+        student_profile.enabled_tracks
+        if (student_profile and student_profile.enabled_tracks)
+        else ["dsa", "aptitude", "development", "ai_tech", "core_cs", "communication"]
+    )
+    coding_attempts = list(
+        db.scalars(
+            select(CodingProblemAttempt).where(CodingProblemAttempt.user_id == user.id)
+        ).all()
+    )
+    indep_solved_keys = {
+        a.problem_key for a in coding_attempts if a.attempt_status == "solved_independently"
+    }
+    assisted_solved_keys = {
+        a.problem_key
+        for a in coding_attempts
+        if a.attempt_status in ("solved_with_hints", "solved_after_solution")
+        and a.problem_key not in indep_solved_keys
+    }
+    core_cs_done = len(
+        db.scalars(
+            select(TopicResourceProgress).where(
+                TopicResourceProgress.user_id == user.id,
+                TopicResourceProgress.track_slug == "core_cs",
+                TopicResourceProgress.completed.is_(True),
+            )
+        ).all()
+    )
+    dev_milestones_done = len(
+        db.scalars(
+            select(DevelopmentMilestone).where(
+                DevelopmentMilestone.user_id == user.id,
+                DevelopmentMilestone.status == "completed",
+            )
+        ).all()
+    )
+    comm_sessions_count = len(
+        db.scalars(
+            select(CommunicationSession).where(CommunicationSession.user_id == user.id)
+        ).all()
+    )
+    resume_builder_versions = list(
+        db.scalars(
+            select(ResumeBuilderVersion).where(ResumeBuilderVersion.user_id == user.id)
+        ).all()
+    )
+    studio_attempts = list(
+        db.scalars(
+            select(InterviewQuestionAttempt).where(InterviewQuestionAttempt.user_id == user.id)
+        ).all()
+    )
 
     # --------------------------------------------------
-    # 1. DSA Preparation (25%)
+    # 1. DSA Preparation (25% base weight; includes independent Phase 4 solving)
     # --------------------------------------------------
-    effective_solved = max(dsa.solved_count, dsa.external_profiles_solved)
+    effective_solved = max(dsa.solved_count, dsa.external_profiles_solved, len(indep_solved_keys) + len(assisted_solved_keys))
     target_total = max(1, dsa.targets.total_target)
     volume_score = min(100.0, (effective_solved / target_total) * 100.0)
+    indep_ratio_bonus = (
+        min(10.0, (len(indep_solved_keys) / max(1, len(indep_solved_keys) + len(assisted_solved_keys))) * 10.0)
+        if (indep_solved_keys or assisted_solved_keys)
+        else 0.0
+    )
 
     core_total = len(CORE_PLACEMENT_TOPICS)
     covered_core = max(0, core_total - len(dsa.uncovered_core_topics))
@@ -162,7 +224,7 @@ def compute_placement_readiness(
     else:
         difficulty_score = 0.0
 
-    dsa_score = _clamp(0.50 * volume_score + 0.30 * topic_coverage_score + 0.20 * difficulty_score)
+    dsa_score = _clamp(0.50 * volume_score + 0.30 * topic_coverage_score + 0.20 * difficulty_score + indep_ratio_bonus)
     dsa_pillar = ReadinessPillarItem(
         key="dsa",
         name="DSA Preparation",
@@ -250,7 +312,7 @@ def compute_placement_readiness(
     )
 
     # --------------------------------------------------
-    # 4. Interview Preparation (15%)
+    # 4. Interview & Communication Preparation (15%)
     # --------------------------------------------------
     study_bank_pct = min(
         100.0,
@@ -259,10 +321,14 @@ def compute_placement_readiness(
     if interviews.completed_sessions > 0 and interviews.overall_average_score is not None:
         session_confidence = min(1.0, interviews.completed_sessions / 2.0)
         mock_component = interviews.overall_average_score * session_confidence
+    elif studio_attempts:
+        avg_studio = sum((a.score or 60) for a in studio_attempts) / len(studio_attempts)
+        mock_component = avg_studio * min(1.0, len(studio_attempts) / 4.0)
     else:
         mock_component = 0.0
 
-    interview_score = _clamp(0.65 * mock_component + 0.35 * study_bank_pct)
+    studio_comm_boost = min(20.0, len(studio_attempts) * 4.0 + comm_sessions_count * 4.0 + core_cs_done * 2.5)
+    interview_score = _clamp(0.60 * mock_component + 0.25 * study_bank_pct + studio_comm_boost)
     interview_pillar = ReadinessPillarItem(
         key="interviews",
         name="Interview Preparation",
@@ -271,34 +337,46 @@ def compute_placement_readiness(
         weighted_contribution=round(interview_score * 0.15, 1),
         status=_pillar_status(interview_score),
         summary=(
-            f"{interviews.completed_sessions} AI mock session(s) completed "
-            f"(avg {interviews.overall_average_score if interviews.overall_average_score is not None else 'N/A'}%) · "
-            f"{ctx.interview_count}/{STUDY_BANK_REFERENCE_TOTAL} study bank questions checked."
+            f"{interviews.completed_sessions} mock session(s) · {len(studio_attempts)} written practice attempt(s) · "
+            f"{comm_sessions_count} communication session(s) · {core_cs_done} Core CS resource(s)."
         ),
-        formula="65% Completed AI Mock Interview Score (full confidence at ≥2 sessions) + 35% Study Question Bank Completion.",
+        formula="60% Mock/Written Interview Score + 25% Study Question Bank + up to 20 pts from Written Studio, Core CS & Communication practice.",
         metrics=[
             PillarMetricItem(label="Mock Sessions", value=str(interviews.completed_sessions)),
-            PillarMetricItem(
-                label="Mock Average",
-                value=f"{interviews.overall_average_score}%" if interviews.overall_average_score is not None else "—",
-            ),
-            PillarMetricItem(label="Study Bank", value=f"{ctx.interview_count}/{STUDY_BANK_REFERENCE_TOTAL}"),
+            PillarMetricItem(label="Studio Practice", value=str(len(studio_attempts))),
+            PillarMetricItem(label="Comm Sessions", value=str(comm_sessions_count)),
             PillarMetricItem(label="Weakest Area", value=interviews.weakest_category or "None yet"),
         ],
-        target_page="Mock Interviews",
-        action_label="Start Mock Interview",
+        target_page="Interview Preparation",
+        action_label="Open Interview Studio",
     )
 
     # --------------------------------------------------
-    # 5. Resume Readiness (15%)
+    # 5. Resume Readiness (15% — credits uploaded PDF, Smart Analyzer, and Resume Builder)
     # --------------------------------------------------
     has_resume = bool(portfolio and portfolio.resume_name)
+    has_builder_resume = len(resume_builder_versions) > 0
     if has_resume and latest_resume is not None:
         resume_score = _clamp(20.0 + 0.80 * latest_resume.overall_score)
         resume_summary = (
             f"Resume v{latest_resume.version_number} analyzed ({latest_resume.overall_score}/100) · "
-            f"{len(latest_resume.extracted_skills or [])} skills extracted · "
+            f"{len(resume_builder_versions)} Resume Builder version(s) · "
             f"{len(latest_resume.missing_skills or [])} missing skill(s)."
+        )
+    elif has_builder_resume:
+        primary_v = resume_builder_versions[0]
+        cjson = primary_v.content_json or {}
+        completeness_pts = (
+            (20 if (cjson.get("personal") or {}).get("full_name") else 0)
+            + (20 if cjson.get("education") else 0)
+            + (20 if cjson.get("skills") else 0)
+            + (25 if cjson.get("projects") else 0)
+            + (15 if cjson.get("summary") else 0)
+        )
+        resume_score = _clamp(completeness_pts * 0.85)
+        resume_summary = (
+            f"{len(resume_builder_versions)} Resume Builder version(s) saved ('{primary_v.version_name}'). "
+            f"Export PDF or run JD Match for deeper alignment feedback."
         )
     elif has_resume:
         resume_score = 30
@@ -307,7 +385,7 @@ def compute_placement_readiness(
         )
     else:
         resume_score = 0
-        resume_summary = "No PDF resume uploaded yet. Upload your resume and run Smart Resume Analyzer."
+        resume_summary = "No resume built or uploaded yet. Use Resume Builder or upload a PDF in My Profile."
 
     resume_pillar = ReadinessPillarItem(
         key="resume",
@@ -317,13 +395,10 @@ def compute_placement_readiness(
         weighted_contribution=round(resume_score * 0.15, 1),
         status=_pillar_status(resume_score),
         summary=resume_summary,
-        formula="20 pts for uploaded PDF resume + 80% × latest Smart Resume Analyzer compatibility score (0 if no resume uploaded).",
+        formula="20 pts for uploaded PDF + 80% × latest Resume Analysis score, OR Resume Builder section completeness when built in-app.",
         metrics=[
+            PillarMetricItem(label="Builder Versions", value=str(len(resume_builder_versions))),
             PillarMetricItem(label="PDF Uploaded", value="Yes" if has_resume else "No"),
-            PillarMetricItem(
-                label="Latest Version",
-                value=f"v{latest_resume.version_number}" if latest_resume else "—",
-            ),
             PillarMetricItem(
                 label="Analyzer Score",
                 value=f"{latest_resume.overall_score}/100" if latest_resume else "—",
@@ -334,13 +409,14 @@ def compute_placement_readiness(
             ),
         ],
         target_page="Resume Analyzer",
-        action_label="Open Resume Analyzer",
+        action_label="Open Resume Studio",
     )
 
     # --------------------------------------------------
-    # 6. Project Portfolio (10%)
+    # 6. Project Portfolio (10% — credits Portfolio Projects + completed Dev Milestones)
     # --------------------------------------------------
-    projects_component = min(100.0, (ctx.projects_count / 3.0) * 100.0)
+    effective_projects = ctx.projects_count + min(2, dev_milestones_done)
+    projects_component = min(100.0, (effective_projects / 3.0) * 100.0)
     links_score = (50.0 if (portfolio and portfolio.github) else 0.0) + (
         50.0 if (portfolio and portfolio.linkedin) else 0.0
     )
@@ -360,17 +436,14 @@ def compute_placement_readiness(
         weighted_contribution=round(portfolio_score * 0.10, 1),
         status=_pillar_status(portfolio_score),
         summary=(
-            f"{ctx.projects_count} project(s) · {certifications_count} certification(s) · "
-            f"{len(coding_profiles)} connected coding profile(s)."
+            f"{ctx.projects_count} project(s) · {dev_milestones_done} dev milestone(s) · "
+            f"{certifications_count} certification(s) · {len(coding_profiles)} coding profile(s)."
         ),
-        formula="45% Showcase Projects (3=100%) + 25% GitHub & LinkedIn Links + 15% Certifications (2=100%) + 15% Connected Coding Profiles (2=100%).",
+        formula="45% Showcase Projects & Completed Dev Milestones (3=100%) + 25% GitHub & LinkedIn + 15% Certifications + 15% Coding Profiles.",
         metrics=[
             PillarMetricItem(label="Projects", value=f"{ctx.projects_count}/3"),
+            PillarMetricItem(label="Dev Milestones", value=str(dev_milestones_done)),
             PillarMetricItem(label="Certifications", value=str(certifications_count)),
-            PillarMetricItem(
-                label="GitHub / LinkedIn",
-                value=f"{int(bool(portfolio and portfolio.github)) + int(bool(portfolio and portfolio.linkedin))}/2",
-            ),
             PillarMetricItem(label="Coding Profiles", value=str(len(coding_profiles))),
         ],
         target_page="Resume & Portfolio",
@@ -378,11 +451,23 @@ def compute_placement_readiness(
     )
 
     # --------------------------------------------------
-    # 7. Application Activity (5%)
+    # 7. Application Activity (5% — supports all Phase 6 statuses)
     # --------------------------------------------------
     apps_total = len(ctx.applications)
     progressed = sum(
-        1 for a in ctx.applications if a.status in ("Assessment", "Interview", "Selected")
+        1
+        for a in ctx.applications
+        if a.status
+        in (
+            "Assessment",
+            "Assessment scheduled",
+            "Assessment completed",
+            "Interview",
+            "Interview scheduled",
+            "Interview completed",
+            "Selected",
+            "Offer received",
+        )
     )
     apps_volume = min(100.0, (apps_total / 5.0) * 100.0)
     pipeline_score = min(100.0, (progressed / 2.0) * 100.0)
@@ -401,7 +486,7 @@ def compute_placement_readiness(
             f"{apps_total} tracked application(s) · {progressed} reached Assessment/Interview/Offer · "
             f"{saved_opportunities_count} saved opportunity(ies)."
         ),
-        formula="45% Tracked Applications (5=100%) + 30% Pipeline Progression (Assessment/Interview/Selected) + 25% Saved Job Opportunities (3=100%).",
+        formula="45% Tracked Applications (5=100%) + 30% Pipeline Progression + 25% Saved Opportunities (3=100%).",
         metrics=[
             PillarMetricItem(label="Applications", value=str(apps_total)),
             PillarMetricItem(label="Active Pipeline", value=str(ctx.snapshot.applications_active)),
@@ -409,10 +494,13 @@ def compute_placement_readiness(
             PillarMetricItem(label="Saved Jobs", value=str(saved_opportunities_count)),
         ],
         target_page="Job Discovery",
-        action_label="Explore Jobs",
+        action_label="Explore Opportunities",
     )
 
-    pillars = [
+    # Avoid penalizing students simply because optional tracks are disabled:
+    # if 'dsa' is disabled and student has no DSA activity, or 'development' is disabled,
+    # exclude optional disabled pillars from the weighted denominator & re-normalize active weights to 100%.
+    raw_pillars = [
         dsa_pillar,
         skills_pillar,
         consistency_pillar,
@@ -421,8 +509,33 @@ def compute_placement_readiness(
         portfolio_pillar,
         applications_pillar,
     ]
+    disabled_optional_keys: set[str] = set()
+    if "dsa" not in enabled_tracks and effective_solved == 0:
+        disabled_optional_keys.update({"dsa", "consistency"})
+    if "development" not in enabled_tracks and effective_projects == 0:
+        disabled_optional_keys.add("portfolio")
 
-    overall_score = _clamp(sum(p.score * (p.weight_percent / 100.0) for p in pillars))
+    active_weight_sum = sum(
+        p.weight_percent for p in raw_pillars if p.key not in disabled_optional_keys
+    ) or 100
+    pillars: list[ReadinessPillarItem] = []
+    for p in raw_pillars:
+        if p.key in disabled_optional_keys:
+            p.weight_percent = 0
+            p.weighted_contribution = 0.0
+            p.status = "Optional (Track Disabled)"
+        elif disabled_optional_keys:
+            scaled_wt = round((p.weight_percent / active_weight_sum) * 100)
+            p.weight_percent = scaled_wt
+            p.weighted_contribution = round(p.score * (scaled_wt / 100.0), 1)
+        pillars.append(p)
+
+    overall_score = _clamp(
+        sum(
+            p.score * (p.weight_percent / max(1, sum(x.weight_percent for x in pillars)))
+            for p in pillars
+        )
+    )
     band = _readiness_band(overall_score)
     pillar_map = {p.key: p.score for p in pillars}
 

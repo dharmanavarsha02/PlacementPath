@@ -343,6 +343,8 @@ def discover_opportunities(
     has_compensation: bool = False,
     saved_only: bool = False,
     include_expired: bool = False,
+    source: str | None = None,
+    graduation_year: int | None = None,
 ) -> JobDiscoveryResponse:
     today = date.today()
     target_role = resolve_role_key(role or user.target_role)
@@ -397,6 +399,7 @@ def discover_opportunities(
     loc_lower = (location or "").strip().lower()
     skill_lower = (skill or "").strip().lower()
     role_filter_lower = (role or "").strip().lower()
+    source_lower = (source or "").strip().lower()
 
     expired_hidden = 0
     matched_items: list[JobOpportunityResponse] = []
@@ -428,6 +431,13 @@ def discover_opportunities(
             continue
         if has_compensation and not opp.compensation_text:
             continue
+        if source_lower and source_lower != "all" and source_lower not in (opp.source_name or "").lower():
+            continue
+        if graduation_year is not None:
+            grad_hay = f"{opp.title} {opp.description or ''} {opp.experience_level}".lower()
+            mentions_year = re.findall(r"\b(202\d|203\d)\b", grad_hay)
+            if mentions_year and str(graduation_year) not in mentions_year:
+                continue
         if loc_lower and loc_lower not in f"{opp.location} {opp.country}".lower():
             continue
         if skill_lower and not any(

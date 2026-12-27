@@ -1,5 +1,5 @@
 from datetime import date, datetime
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl
 
@@ -197,6 +197,25 @@ class MentorDailyAdviceResponse(BaseModel):
     target_page: str = "AI Mentor"
 
 
+class CareerPulseEventItem(BaseModel):
+    application_id: int
+    company_name: str
+    job_role: str
+    event_type: str
+    event_date: str
+    status: str
+
+
+class DashboardCareerPulseResponse(BaseModel):
+    upcoming_deadlines: list[CareerPulseEventItem] = Field(default_factory=list)
+    scheduled_interviews: list[CareerPulseEventItem] = Field(default_factory=list)
+    resume_priority: str
+    saved_opportunities_count: int = 0
+    active_company_plans: list[dict[str, Any]] = Field(default_factory=list)
+    readiness_score: int = 0
+    readiness_band: str = "Getting Started"
+
+
 class TodayCommandCentreResponse(BaseModel):
     today_date: date
     student_name: str
@@ -220,3 +239,4 @@ class TodayCommandCentreResponse(BaseModel):
     upcoming_revisions: list[UpcomingRevisionSummary]
     weekly_summary: WeeklyPrepSummaryResponse
     mentor_advice: MentorDailyAdviceResponse
+    career_pulse: DashboardCareerPulseResponse | None = None

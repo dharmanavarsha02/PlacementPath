@@ -71,13 +71,13 @@ from app.services.readiness_service import compute_placement_readiness
 
 SUGGESTED_MENTOR_PROMPTS: list[str] = [
     "What should I study today?",
-    "Analyse my preparation progress.",
+    "Is my resume ready for a software developer internship?",
+    "Which skills am I missing for this job?",
+    "What should I prepare before my interview?",
+    "Which of my projects should I include in my resume?",
+    "How should I explain my project architecture?",
+    "What should I prioritise before my placement assessment?",
     "Why am I struggling with hashing?",
-    "Am I ready for placements?",
-    "What should I revise this week?",
-    "Help me balance DSA and development.",
-    "Suggest my next project milestone.",
-    "Generate a weekly preparation plan.",
 ]
 
 HONEST_LIMITATIONS_NOTE = (
@@ -233,6 +233,49 @@ def build_student_intelligence(
         has_any_history=has_history,
     )
 
+    # Phase 6: live career context (read-only; never mutated from chat)
+    from app.models.application import Application
+    from app.models.career import CompanyPrepPlan, InterviewQuestionAttempt, ResumeBuilderVersion
+    from app.models.portfolio import Portfolio, Project
+    from app.models.resume_analysis import ResumeAnalysis
+    from app.models.skill import Skill
+
+    portfolio_row = db.scalar(select(Portfolio).where(Portfolio.user_id == user.id))
+    resume_versions = list(
+        db.scalars(
+            select(ResumeBuilderVersion)
+            .where(ResumeBuilderVersion.user_id == user.id)
+            .order_by(ResumeBuilderVersion.is_primary.desc(), ResumeBuilderVersion.updated_at.desc())
+        ).all()
+    )
+    latest_resume_analysis = db.scalar(
+        select(ResumeAnalysis)
+        .where(ResumeAnalysis.user_id == user.id)
+        .order_by(ResumeAnalysis.version_number.desc(), ResumeAnalysis.id.desc())
+        .limit(1)
+    )
+    portfolio_projects = list(
+        db.scalars(select(Project).where(Project.user_id == user.id).order_by(Project.id.desc())).all()
+    )
+    tracked_skills = list(db.scalars(select(Skill).where(Skill.user_id == user.id)).all())
+    applications = list(
+        db.scalars(
+            select(Application).where(Application.user_id == user.id).order_by(Application.id.desc())
+        ).all()
+    )
+    company_plans = list(
+        db.scalars(
+            select(CompanyPrepPlan).where(CompanyPrepPlan.user_id == user.id).order_by(CompanyPrepPlan.updated_at.desc())
+        ).all()
+    )
+    studio_attempts = list(
+        db.scalars(
+            select(InterviewQuestionAttempt)
+            .where(InterviewQuestionAttempt.user_id == user.id)
+            .order_by(InterviewQuestionAttempt.created_at.desc())
+        ).all()
+    )
+
     extras = {
         "profile": profile,
         "progress": progress,
@@ -241,6 +284,16 @@ def build_student_intelligence(
         "today_tasks": today_tasks,
         "overdue_revs": overdue_revs,
         "upcoming_revs": upcoming_revs,
+        "career": {
+            "portfolio": portfolio_row,
+            "resume_versions": resume_versions,
+            "latest_resume_analysis": latest_resume_analysis,
+            "projects": portfolio_projects,
+            "skills": tracked_skills,
+            "applications": applications,
+            "company_plans": company_plans,
+            "studio_attempts": studio_attempts,
+        },
     }
     return snapshot, extras
 
@@ -712,6 +765,205 @@ def _build_deterministic_mentor_chat(
         )
         recommendations.append("Ask a study, revision, DSA coaching, or roadmap question about your own preparation.")
         links.append(MentorActionLink(label="Open Today’s Plan", target_page="Dashboard"))
+        return content, facts, recommendations, links
+
+    # Phase 6 Career Intelligence Handlers (strictly grounded in real DB records; zero silent mutations)
+    career = extras.get("career") or {}
+    resume_versions = career.get("resume_versions") or []
+    latest_ra = career.get("latest_resume_analysis")
+    portfolio_row = career.get("portfolio")
+    career_projects = career.get("projects") or []
+    career_skills = career.get("skills") or []
+    career_apps = career.get("applications") or []
+    company_plans = career.get("company_plans") or []
+    studio_attempts = career.get("studio_attempts") or []
+
+    if any(k in lower for k in ("explain my project", "project architecture", "architecture")):
+        if career_projects:
+            top_proj = career_projects[0]
+            stack = ", ".join(top_proj.tech_stack or []) or "your implemented stack"
+            facts.append(
+                f"Top portfolio project: {top_proj.name} (Status: {top_proj.status}, Stack: {stack})"
+            )
+            arch_note = (
+                top_proj.architecture_overview
+                or "Not documented yet in Projects & Portfolio."
+            )
+            recommendations.append(
+                f"Structure your '{top_proj.name}' walkthrough in 4 steps: Problem (20s) -> Architecture Flow ({stack}) -> Key Trade-Off -> Verified Metrics."
+            )
+            recommendations.append(
+                "Prepare 1 specific debugging story and 1 realistic 10x scaling improvement (e.g., DB indexing or Redis caching)."
+            )
+            links.append(MentorActionLink(label="Document Project Architecture", target_page="My Profile"))
+            links.append(MentorActionLink(label="Practise Project-Based Interview", target_page="Interview Preparation"))
+            content = (
+                f"**How to Explain Your Project Architecture ({top_proj.name}):**\n"
+                f"- **Recorded Stack:** {stack}.\n"
+                f"- **Saved Architecture Notes:** {arch_note}\n"
+                f"- **Recommended 90-Second Interview Structure:**\n"
+                f"  1. **Context (15s):** What real problem {top_proj.name} solves and who uses it.\n"
+                f"  2. **System Flow (35s):** Trace one end-to-end request from UI → REST API/validation → business service → PostgreSQL persistence.\n"
+                f"  3. **Ownership & Trade-off (25s):** Highlight what you personally built and why you chose {stack}.\n"
+                f"  4. **Verification (15s):** Mention only verified numbers ({top_proj.verified_metrics or 'add real test counts or latency in Projects & Portfolio'})."
+            )
+        else:
+            recommendations.append("Add at least 1 real project with tech stack and architecture notes in My Profile -> Projects & Portfolio.")
+            links.append(MentorActionLink(label="Add Project in My Profile", target_page="My Profile"))
+            content = (
+                "**Project Architecture Walkthrough:**\n"
+                "- You have **0 portfolio projects recorded** yet.\n"
+                "- Add a real project (or import one from **My Preparation -> Development & Projects**) with its stack, personal contributions, and architecture overview, then rehearse it in **Interview Preparation**."
+            )
+        return content, facts, recommendations, links
+
+    if any(k in lower for k in ("projects should i include", "which project", "include in my resume")):
+        completed_projs = [p for p in career_projects if p.status in ("Completed", "Deployed")]
+        candidates = completed_projs or career_projects
+        facts.append(
+            f"Recorded portfolio projects: {len(career_projects)} total ({len(completed_projs)} completed/deployed)"
+        )
+        if candidates:
+            lines = "\n".join(
+                f"- **{p.name}** ({p.status}) — Stack: {', '.join(p.tech_stack or []) or 'not tagged'} · "
+                f"{'Already in Resume' if p.included_in_resume else 'Ready to confirm & add to Resume'}"
+                for p in candidates[:4]
+            )
+            recommendations.append(
+                f"Include your top {min(3, len(candidates))} completed project(s) with clear architecture and verified metrics."
+            )
+            recommendations.append(
+                "Use the explicit 'Add to Resume' confirmation button inside My Profile -> Projects & Portfolio (chat never alters your resume silently)."
+            )
+            links.append(MentorActionLink(label="Open Projects & Portfolio", target_page="My Profile"))
+            content = (
+                f"**Projects Recommended for Your {role} Resume:**\n"
+                f"{lines}\n\n"
+                f"Prioritize projects that demonstrate end-to-end engineering (API + DB + tests) aligned with {role}. "
+                f"Confirm any resume addition manually in **Projects & Portfolio**."
+            )
+        else:
+            recommendations.append("Document 2–3 real projects in My Profile -> Projects & Portfolio before finalizing your resume.")
+            links.append(MentorActionLink(label="Open Projects & Portfolio", target_page="My Profile"))
+            content = (
+                "**No Projects Recorded Yet:**\n"
+                "- You currently have **0 projects** in your portfolio.\n"
+                "- Import completed milestones from **Development & Projects** or add your own project details in **My Profile**."
+            )
+        return content, facts, recommendations, links
+
+    if any(k in lower for k in ("resume ready", "my resume", "internship resume", "resume")):
+        has_pdf = bool(portfolio_row and portfolio_row.resume_name)
+        facts.append(
+            f"Resume status: {len(resume_versions)} Resume Builder version(s), PDF uploaded: {'Yes (' + portfolio_row.resume_name + ')' if has_pdf else 'No'}"
+        )
+        if latest_ra:
+            facts.append(
+                f"Latest Resume Analysis (v{latest_ra.version_number}): {latest_ra.overall_score}/100 · {len(latest_ra.missing_skills or [])} missing skill(s)"
+            )
+        recommendations.append(
+            "Run Resume Analysis -> JD Match against a real target internship/job description to inspect exact skill gaps."
+            if (resume_versions or has_pdf)
+            else "Create your first ATS-friendly resume in My Profile -> Resume Builder using your real stored profile."
+        )
+        recommendations.append(
+            "Ensure at least 2 projects include genuine architecture details and verified metrics without exaggerating."
+        )
+        links.append(MentorActionLink(label="Open Resume Builder", target_page="My Profile"))
+        links.append(MentorActionLink(label="Open Resume Analysis & JD Match", target_page="Resume Analyzer"))
+        score_line = (
+            f"Latest deterministic analysis score: **{latest_ra.overall_score}/100** (missing skills: {', '.join((latest_ra.missing_skills or [])[:4]) or 'none flagged'})."
+            if latest_ra
+            else "No JD Match or PDF analysis has been run yet."
+        )
+        content = (
+            f"**Resume Readiness Check for {role}:**\n"
+            f"- **Recorded Assets:** {len(resume_versions)} Resume Builder version(s) · Uploaded PDF: **{'Yes' if has_pdf else 'No'}** · {len(career_projects)} portfolio project(s) · {len(career_skills)} tracked skill(s).\n"
+            f"- **Analysis Status:** {score_line}\n"
+            f"- **Next Steps:** Generate role-specific suggestions in **Resume Builder** (every change requires your explicit approval), export an ATS-friendly PDF, and compare it against a real job description.\n"
+            f"- *Honest Note:* Deterministic resume checks measure keyword/section alignment only and do not guarantee recruiter shortlisting."
+        )
+        return content, facts, recommendations, links
+
+    if any(k in lower for k in ("missing", "skills for this job", "skill gap")):
+        missing_from_plans: list[str] = []
+        if company_plans:
+            missing_from_plans = list((company_plans[0].plan_json or {}).get("missing_skills") or [])
+        missing_from_resume = list(latest_ra.missing_skills or []) if latest_ra else []
+        combined_missing = list(dict.fromkeys(missing_from_plans + missing_from_resume))
+        facts.append(f"Tracked technical skills: {len(career_skills)}")
+        if company_plans:
+            facts.append(f"Latest Company Prep Plan: {company_plans[0].company_name} ({company_plans[0].role_title})")
+        if combined_missing:
+            recommendations.append(f"Prioritize building genuine hands-on skill in: {', '.join(combined_missing[:5])}.")
+            recommendations.append("Only add skills to your resume after completing a real project or practice milestone using them.")
+            content = (
+                f"**Missing Skills Identified From Your Recorded JD & Resume Data:**\n"
+                f"- **Recorded Missing Skills:** {', '.join(combined_missing[:6])}.\n"
+                f"- **Action Plan:** Track these skills in **My Profile -> Skills** and schedule focused modules in **My Preparation** before updating your resume."
+            )
+        else:
+            recommendations.append("Paste a target job description in Resume Analysis -> JD Match or Opportunities -> Company Prep to detect exact missing skills.")
+            content = (
+                f"**Skill Gap Check ({role}):**\n"
+                f"- You currently have **{len(career_skills)} tracked skill(s)** and no unresolved JD missing-skill gaps recorded yet.\n"
+                f"- Paste a real job description in **Resume Analysis** or create a **Company Prep** plan to compare your profile directly against a role."
+            )
+        links.append(MentorActionLink(label="Run JD Match in My Profile", target_page="Resume Analyzer"))
+        links.append(MentorActionLink(label="Open Company Prep", target_page="Opportunities"))
+        return content, facts, recommendations, links
+
+    if any(k in lower for k in ("placement assessment", "before my assessment", "assessment")):
+        eff_budget = _effective_budget_for_mode(intel.daily_study_minutes, intel.study_mode)
+        facts.append(f"Weak DSA topics: {', '.join(intel.weak_topics[:3]) or 'None flagged yet'}")
+        recommendations.append(
+            f"1) Clear {intel.overdue_revisions_count} overdue DSA revision(s) first for fast recall."
+            if intel.overdue_revisions_count
+            else "1) Practise 2 timed Easy/Medium problems across Arrays, Hashing, and Binary Search."
+        )
+        recommendations.append("2) Run a 25-minute Quantitative Aptitude & Logical Reasoning drill in My Preparation.")
+        recommendations.append("3) Review Core CS MCQs/fundamentals (DBMS ACID/Indexes, OS Deadlocks, OOP) without guessing.")
+        links.append(MentorActionLink(label="Open My Preparation", target_page="My Preparation"))
+        links.append(MentorActionLink(label="Open Company Prep", target_page="Opportunities"))
+        content = (
+            f"**Priorities Before Your Placement Assessment ({eff_budget} min/day budget):**\n"
+            f"- **DSA Speed & Accuracy:** Focus on {intel.weak_topics[0] if intel.weak_topics else 'Arrays, Strings & Hashing'} and clear {intel.overdue_revisions_count} due revision(s).\n"
+            f"- **Aptitude & Core CS:** Allocate 30% of your block to timed Aptitude and Core CS fundamentals (DBMS, OS, OOP, CN).\n"
+            f"- **Exam Strategy:** Solve problems independently under a 25-minute timer before reviewing hints."
+        )
+        return content, facts, recommendations, links
+
+    if any(k in lower for k in ("before my interview", "prepare for interview", "interview")):
+        weak_q = [a for a in studio_attempts if a.needs_reattempt or a.confidence_level <= 2]
+        upcoming_iv = [
+            a for a in career_apps if a.status in ("Interview", "Interview scheduled") or a.interview_date is not None
+        ]
+        facts.append(
+            f"Interview Studio attempts: {len(studio_attempts)} ({len(weak_q)} flagged for reattempt) · Scheduled interview applications: {len(upcoming_iv)}"
+        )
+        recommendations.append(
+            f"Reattempt your {len(weak_q)} flagged weak interview question(s) first."
+            if weak_q
+            else "Complete 1 timed technical/project mock round in Interview Preparation Studio."
+        )
+        recommendations.append(
+            f"Rehearse your 90-second architecture walkthrough for {career_projects[0].name}."
+            if career_projects
+            else "Document your strongest project in My Profile -> Projects & Portfolio so you can defend its design."
+        )
+        links.append(MentorActionLink(label="Open Interview Studio", target_page="Interview Preparation"))
+        links.append(MentorActionLink(label="Review Applications & Company Prep", target_page="Opportunities"))
+        iv_line = (
+            f"Upcoming interview pipeline: **{upcoming_iv[0].company_name} ({upcoming_iv[0].job_role})**."
+            if upcoming_iv
+            else "No scheduled interview date recorded yet in Applications."
+        )
+        content = (
+            f"**Interview Preparation Checklist ({role}):**\n"
+            f"- **Pipeline Status:** {iv_line}\n"
+            f"- **Recorded Practice:** {len(studio_attempts)} written studio attempt(s), {len(weak_q)} weak question(s) queued for reattempt.\n"
+            f"- **Focus Plan:** 1) Reattempt low-confidence questions in **Interview Preparation**, 2) Rehearse one **Project-Based** architecture walkthrough, and 3) Revise your top weak DSA pattern ({intel.weak_topics[0] if intel.weak_topics else 'Hashing & Arrays'})."
+        )
         return content, facts, recommendations, links
 
     # Topic-specific diagnosis (e.g., "Why am I struggling with hashing?")

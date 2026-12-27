@@ -765,6 +765,70 @@ export function DashboardPage({
         </section>
       </div>
 
+      {/* COMPACT PHASE 6 CAREER & PLACEMENT PULSE */}
+      {command.career_pulse && (
+        <section className="panel cmd-career-pulse" aria-label="Career & placement highlights">
+          <div className="cmd-subcard-head">
+            <div>
+              <h3>Career &amp; Placement Pulse</h3>
+              <small className="cmd-pulse-sub">
+                Readiness {command.career_pulse.readiness_score}/100 ({command.career_pulse.readiness_band}) · {command.career_pulse.saved_opportunities_count} saved opportunity(ies)
+              </small>
+            </div>
+            <div className="cmd-mentor-btns">
+              <Button type="button" variant="subtle" onClick={() => onNavigate?.('My Profile')}>
+                Career Profile &amp; Resume
+              </Button>
+              <Button type="button" variant="subtle" onClick={() => onNavigate?.('Opportunities')}>
+                Opportunities &amp; Prep
+              </Button>
+            </div>
+          </div>
+
+          <div className="cmd-pulse-grid">
+            <div className="cmd-pulse-box">
+              <span>Upcoming Deadlines</span>
+              {command.career_pulse.upcoming_deadlines?.length ? (
+                <ul>
+                  {command.career_pulse.upcoming_deadlines.map((d) => (
+                    <li key={d.application_id}>
+                      <strong>{d.company_name}</strong> ({d.job_role}) · {d.event_date}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p>No application deadlines in the next 30 days.</p>
+              )}
+            </div>
+
+            <div className="cmd-pulse-box">
+              <span>Scheduled Interviews</span>
+              {command.career_pulse.scheduled_interviews?.length ? (
+                <ul>
+                  {command.career_pulse.scheduled_interviews.map((iv) => (
+                    <li key={iv.application_id}>
+                      <strong>{iv.company_name}</strong> · {iv.status} ({iv.event_date})
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p>No interviews scheduled yet — practise in Interview Preparation.</p>
+              )}
+            </div>
+
+            <div className="cmd-pulse-box">
+              <span>Resume &amp; Company Prep</span>
+              <p>{command.career_pulse.resume_priority}</p>
+              {command.career_pulse.active_company_plans?.length > 0 && (
+                <small>
+                  Active prep: {command.career_pulse.active_company_plans.map((p) => p.company_name).join(', ')}
+                </small>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* ADD CUSTOM DAILY TASK MODAL */}
       {addDialogOpen && (
         <FormDialog

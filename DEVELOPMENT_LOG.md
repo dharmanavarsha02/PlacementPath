@@ -590,3 +590,35 @@ All endpoints require `Authorization: Bearer <jwt>` and enforce strict `user_id 
 ### Technical Interview Concepts & Questions (Phase 5)
 - **Why combine deterministic intelligence with optional LLMs instead of calling an LLM directly?** Deterministic SQL analytics guarantee zero hallucinated statistics, zero cost when unconfigured, sub-100ms latency, and predictable graceful degradation when external APIs fail or return malformed output; the LLM only enhances natural-language explanation on top of verified server-side facts.
 - **How do you prevent prompt injection and cross-tenant leakage in an AI Mentor?** Enforce ownership filters (`user_id == current_user.id`) at every DB query before constructing context, strip PII (emails/names) from outbound LLM prompts, run regex/rule screening for system-override attempts, validate outbound LLM replies against length/markup rules, and never allow LLM output to invoke write mutations on student tables directly.
+
+
+---
+
+## PlacementPath 2.0 — Phase 6: Career Preparation Consolidation
+
+### What Was Implemented
+1. **Additive PostgreSQL Migration (`c8a4f2d19b30_add_phase6_career_consolidation.py`, revises `9e31f4a2b710`)**:
+   - Upgraded `applications` non-destructively to support all 9 Phase 6 lifecycle statuses (`Saved`, `Applied`, `Assessment scheduled`, `Assessment completed`, `Interview scheduled`, `Interview completed`, `Offer received`, `Rejected`, `Withdrawn`, plus legacy compatibility) and added `job_description`, `resume_version_used`, `interview_date`, `follow_up_date`, and `status_history` (`JSONB`).
+   - Upgraded `portfolios` (`portfolio_url`, `phone`, `location`, `headline`, `achievements`, `external_ai_resume_consent`) and `portfolio_projects` (`tech_stack`, `github_url`, `live_url`, `status`, `contributions`, `features`, `challenges`, `architecture_overview`, `verified_metrics`, `included_in_resume`, `source_milestone_id` FK → `development_milestones.id`).
+   - Created 3 new student-owned tables: `resume_builder_versions`, `interview_question_attempts`, and `company_prep_plans`.
+2. **Unified Career Consolidation Backend (`backend/app/services/career_service.py`, `backend/app/services/resume_pdf_service.py`, `backend/app/routers/career.py`, `backend/app/schemas/career.py`)**:
+   - **Personalised Career Overview & Inline Profile (`GET /career/overview`, `PUT /career/profile`):** Aggregates academic profile, target roles, readiness, skills, coding prep, projects/milestones, certifications, achievements, communication sessions, applications, and explicit external-AI resume consent without repeating onboarding.
+   - **ATS Resume Builder & Real PDF Export (`/career/resumes/*`):** 3 ATS templates (`classic_ats`, `modern_clean`, `compact_tech`), section reordering, multi-version management, zero-dependency pure-Python PDF 1.4 generator (`build_ats_resume_pdf`, verified text-extractable via `pypdf.PdfReader`), and role-specific suggestions requiring explicit student approval (`confirm=True`, else HTTP `400`).
+   - **Sanitized Deterministic JD Matcher (`POST /career/jd-match`):** Strips `<script>`, HTML tags, and prompt-injection strings (`sanitize_untrusted_text`), compares Resume Builder or uploaded PDF + career profile against pasted JD (`45% Skills + 20% Keywords + 20% Relevant Projects + 15% Qualification & Completeness`), surfaces matched/missing skills & qualification gaps, and displays an explicit non-ATS-guarantee disclaimer.
+   - **Project & Milestone Integration (`/career/projects/*`):** Imports `development_milestones` into `portfolio_projects` (duplicate-safe `409`), provides per-project documentation & interview-walkthrough guidance, and requires explicit student confirmation (`confirm=True`) before adding a project to a resume version.
+   - **11-Domain Interview Practice Studio (`/career/interview-studio*`):** Expanded `interview_prep_service.py` with `Software Development`, `Project-Based`, `HR`, `Behavioral`, and `JAM & Communication` (35 curated rubric-backed questions total), written answer evaluation, 1–5 confidence tracking, improvement notes, weak-question reattempt queue, and explicit text-only disclaimer (no voice/facial evaluation claimed).
+   - **Company-Specific Prep Planner (`/career/company-prep*`):** Derives skill gaps, verified Phase 4 DSA & Core CS curriculum links, student project talking points, and study-hour budgets from actual pasted JDs or linked applications/opportunities, clearly distinguishing role-based prep from company patterns and never fabricating company hiring rounds.
+   - **Upgraded Applications, Opportunities, Readiness, AI Mentor & Dashboard:**
+     - `applications` enforces `http/https` URLs, duplicate detection (`409 Conflict`), and `status_history` audit trail.
+     - `GET /jobs/discover` adds `source` and `graduation_year` eligibility filters while keeping unavailable provider fallback graceful.
+     - `compute_placement_readiness` dynamically re-normalizes active weights so disabled optional tracks (`dsa`, `development`) never penalize a student's readiness score.
+     - `mentor_intelligence_service.py` answers all 6 career Q&A intents (resume readiness, missing job skills, interview prep, projects for resume, project architecture walkthrough, placement assessment priorities) deterministically from real DB data.
+     - `GET /dashboard/today` returns compact `career_pulse` (upcoming deadlines, scheduled interviews, resume priority, saved opportunities, active company prep plans).
+3. **Consolidated Career Hub Frontend (`CareerHubPanels.jsx`, `CareerHubPanels.css`, `ProfileHubPage.jsx`, `OpportunitiesHubPage.jsx`, `ApplicationsPage.jsx`, `InterviewsPage.jsx`, `DashboardPage.jsx`)**:
+   - Preserved the exact 6+2 student-only sidebar and purple/white design system while organizing `My Profile` into 6 clean tabs, `Opportunities` into 4 tabs (adding `Company Prep`), `Interview Preparation` with `Practice Studio (11 Domains)`, and `Dashboard` with the compact `Career & Placement Pulse` card.
+
+### Verification Results
+- **Database Migration:** `alembic upgrade head` → `c8a4f2d19b30 (head)`.
+- **Automated Backend Tests:** **75/75 passing** (`12.56s`), including 7 comprehensive Phase 6 integration suites in `backend/tests/test_career_consolidation.py` and all 68 Phase 1–5 regression tests intact.
+- **Frontend Quality Gates:** ESLint **0 errors, 0 warnings**; Vite production build clean (`6.67s`).
+- **Live Browser Verification (`1440×900` + `390×844` mobile):** Verified Dashboard Career Pulse, Career Overview, Resume Builder creation + explicit suggestion confirmation + live ATS preview + real `SDE_Intern_v1.pdf` (`1,962` bytes) export, JD Matcher deterministic scoring & disclaimer, Projects workspace, 11-domain Interview Practice Studio (`92/100` scored + reference explanation), 9-status Applications & Company Prep (`Atlassian` plan with verified links & disclaimer), AI Mentor career Q&A, mobile `390×844` stacking, and post-reload persistence — **0 browser console errors and 0 HTTP 4xx/5xx errors**.

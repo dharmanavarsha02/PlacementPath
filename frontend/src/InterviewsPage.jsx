@@ -43,6 +43,7 @@ import {
   submitMockInterviewAnswer,
 } from './services/api.js'
 
+import { InterviewStudioPanel } from './CareerHubPanels.jsx'
 import './InterviewsPage.css'
 
 const InterviewScoreTrendChart = lazy(() =>
@@ -58,6 +59,7 @@ const InterviewCategoryChart = lazy(() =>
 )
 
 const TABS = [
+  { id: 'studio', label: 'Practice Studio (11 Domains)', icon: MessageSquareText },
   { id: 'mock', label: 'AI Mock Interview', icon: Sparkles },
   { id: 'analytics', label: 'History & Progress', icon: BarChart3 },
   { id: 'bank', label: 'Study Question Bank', icon: BookOpen },
@@ -400,6 +402,11 @@ export function InterviewsPage({
           </button>
         ))}
       </div>
+
+      {/* TAB 0: INDIVIDUAL INTERVIEW PRACTICE STUDIO */}
+      {activeTab === 'studio' && (
+        <InterviewStudioPanel token={token} notify={notify} />
+      )}
 
       {/* TAB 1: AI MOCK INTERVIEW */}
       {activeTab === 'mock' && (

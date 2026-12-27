@@ -27,6 +27,11 @@ from .preparation import (
     DevelopmentMilestone,
     TopicResourceProgress,
 )
+from .career import (
+    CompanyPrepPlan,
+    InterviewQuestionAttempt,
+    ResumeBuilderVersion,
+)
 
 
 __all__ = [
@@ -63,4 +68,7 @@ __all__ = [
     "TopicResourceProgress",
     "DevelopmentMilestone",
     "CommunicationSession",
+    "ResumeBuilderVersion",
+    "InterviewQuestionAttempt",
+    "CompanyPrepPlan",
 ]

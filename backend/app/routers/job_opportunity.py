@@ -77,6 +77,8 @@ def discover_jobs(
     has_compensation: bool = Query(default=False),
     saved_only: bool = Query(default=False),
     include_expired: bool = Query(default=False),
+    source: str | None = Query(default=None, max_length=100),
+    graduation_year: int | None = Query(default=None, ge=2020, le=2035),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -93,6 +95,8 @@ def discover_jobs(
         has_compensation=has_compensation,
         saved_only=saved_only,
         include_expired=include_expired,
+        source=source,
+        graduation_year=graduation_year,
     )
 
 

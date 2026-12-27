@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { BookmarkCheck, BriefcaseBusiness, Compass } from 'lucide-react'
+import { BookmarkCheck, BriefcaseBusiness, Building2, Compass } from 'lucide-react'
 
 import ApplicationsPage from './ApplicationsPage.jsx'
+import { CompanyPrepPanel } from './CareerHubPanels.jsx'
 import JobsPage from './JobsPage.jsx'
 
 import './HubLayout.css'
@@ -10,10 +11,13 @@ const TABS = [
   { id: 'discover', label: 'Discover', icon: Compass },
   { id: 'saved', label: 'Saved', icon: BookmarkCheck },
   { id: 'applications', label: 'Applications', icon: BriefcaseBusiness },
+  { id: 'company-prep', label: 'Company Prep', icon: Building2 },
 ]
 
 export function OpportunitiesHubPage({ initialTab = 'discover', ...sharedProps }) {
-  const [activeTab, setActiveTab] = useState(initialTab)
+  const [activeTab, setActiveTab] = useState(
+    TABS.some((t) => t.id === initialTab) ? initialTab : 'discover'
+  )
 
   return (
     <div className="hub-shell">
@@ -37,7 +41,16 @@ export function OpportunitiesHubPage({ initialTab = 'discover', ...sharedProps }
       {activeTab === 'saved' && (
         <JobsPage key="saved" {...sharedProps} initialSavedOnly />
       )}
-      {activeTab === 'applications' && <ApplicationsPage {...sharedProps} />}
+      {activeTab === 'applications' && (
+        <ApplicationsPage {...sharedProps} onOpenCompanyPrep={() => setActiveTab('company-prep')} />
+      )}
+      {activeTab === 'company-prep' && (
+        <CompanyPrepPanel
+          token={sharedProps.token}
+          notify={sharedProps.notify}
+          onNavigate={sharedProps.onNavigate}
+        />
+      )}
     </div>
   )
 }

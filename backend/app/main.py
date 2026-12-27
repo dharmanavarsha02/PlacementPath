@@ -44,6 +44,7 @@ from app.models.mock_interview import MockInterviewSession, MockInterviewAnswer
 from app.models.job_opportunity import JobOpportunity, SavedOpportunity
 from app.models.readiness_snapshot import ReadinessSnapshot
 from app.models.student_profile import StudentProfile
+from app.models.career import ResumeBuilderVersion, InterviewQuestionAttempt, CompanyPrepPlan
 
 
 # ==========================================
@@ -71,6 +72,7 @@ from app.routers.readiness import router as readiness_router
 from app.routers.onboarding import router as onboarding_router
 from app.routers.preparation import router as preparation_router
 from app.routers.mentor import router as mentor_router
+from app.routers.career import router as career_router
 
 
 # ==========================================
@@ -270,3 +272,5 @@ app.include_router(onboarding_router)
 app.include_router(preparation_router)
 
 app.include_router(mentor_router)
+
+app.include_router(career_router)
