@@ -26,8 +26,6 @@ class UserResponse(BaseModel):
     college: str | None
     graduation_year: int | None
     target_role: str | None
-    role: str = "student"
-    college_id: int | None = None
     is_active: bool = True
 
 

@@ -1,68 +1,113 @@
 import { useState } from 'react'
 import {
   AlertCircle, ArrowUpRight, BarChart3, Bell, BookOpen, BriefcaseBusiness, Check,
-  CheckCircle2, ChevronDown, ChevronRight, CircleHelp, ClipboardList, Code2, Compass, FileSearch, FileText, Gauge, GraduationCap, LayoutDashboard,
-  Link2, LogOut, Menu, MessageSquareText, MoreHorizontal, Search, Settings, ShieldCheck, Sparkles, Target,
-  X, Zap,
+  CheckCircle2, ChevronDown, ChevronRight, LayoutDashboard,
+  LogOut, Menu, MessageSquareText, PanelLeftClose, PanelLeftOpen, Search, Settings, Sparkles,
+  UserCircle2, X,
 } from 'lucide-react'
 
-const navigation = [
+const mainNavigation = [
   { label: 'Dashboard', icon: LayoutDashboard },
-  { label: 'Placement Readiness', icon: Gauge },
-  { label: 'DSA Tracker', icon: Code2 },
-  { label: 'DSA Analytics', icon: BarChart3 },
-  { label: 'AI Assistant', icon: Sparkles },
-  { label: 'Coding Profiles', icon: Link2 },
-  { label: 'Skills', icon: Zap },
-  { label: 'Learning Roadmap', icon: Target },
-  { label: 'Job Discovery', icon: Compass },
-  { label: 'Applications', icon: BriefcaseBusiness },
-  { label: 'Mock Interviews', icon: MessageSquareText },
-  { label: 'Resume & Portfolio', icon: FileText },
-  { label: 'Resume Analyzer', icon: FileSearch },
-  { label: 'College Tasks', icon: ClipboardList },
-  { label: 'Faculty Dashboard', icon: GraduationCap, roles: ['faculty', 'admin'] },
-  { label: 'Admin Console', icon: ShieldCheck, roles: ['admin'] },
+  { label: 'My Preparation', icon: BookOpen },
+  { label: 'My Progress', icon: BarChart3 },
+  { label: 'Interview Preparation', icon: MessageSquareText },
+  { label: 'Opportunities', icon: BriefcaseBusiness },
+  { label: 'My Profile', icon: UserCircle2 },
+]
+
+const secondaryNavigation = [
+  { label: 'AI Mentor', icon: Sparkles },
   { label: 'Settings', icon: Settings },
 ]
 
-const ROLE_DISPLAY = {
-  student: 'Student account',
-  faculty: 'Faculty Coordinator',
-  admin: 'College Administrator',
-}
+export function Sidebar({
+  page,
+  profile,
+  applicationsCount,
+  onNavigate,
+  open,
+  onClose,
+  collapsed = false,
+  onToggleCollapse,
+}) {
+  const initials = (profile.name || 'S')
+    .split(' ')
+    .map((part) => part[0])
+    .filter(Boolean)
+    .slice(0, 2)
+    .join('')
+    .toUpperCase()
 
-export function Sidebar({ page, profile, userRole = 'student', applicationsCount, onNavigate, open, onClose }) {
-  const visibleNav = navigation.filter((item) => !item.roles || item.roles.includes(userRole))
   return (
     <>
       {open && <button className="sidebar-backdrop" aria-label="Close navigation" onClick={onClose} />}
-      <aside className={`sidebar ${open ? 'sidebar-open' : ''}`}>
+      <aside className={`sidebar ${open ? 'sidebar-open' : ''} ${collapsed ? 'sidebar-collapsed' : ''}`}>
         <div className="brand">
           <div className="brand-mark"><Sparkles size={19} strokeWidth={2.5} /></div>
-          <span>Placement<span className="brand-light">Path</span></span>
+          {!collapsed && <span>Placement<span className="brand-light">Path</span></span>}
+          {onToggleCollapse && (
+            <button
+              type="button"
+              className="icon-button sidebar-collapse-btn"
+              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              onClick={onToggleCollapse}
+            >
+              {collapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
+            </button>
+          )}
           <button className="icon-button sidebar-close" aria-label="Close navigation" onClick={onClose}><X size={18} /></button>
         </div>
-        <div className="workspace-label">WORKSPACE</div>
+
         <nav className="side-nav" aria-label="Main navigation">
-          {visibleNav.map(({ label, icon: Icon }) => (
-            <button key={label} className={`nav-item ${page === label ? 'active' : ''}`} onClick={() => { onNavigate(label); onClose() }}>
-              <Icon size={18} strokeWidth={1.9} /><span>{label}</span>
-              {label === 'Applications' && <span className="nav-count">{applicationsCount}</span>}
+          {!collapsed && <div className="workspace-label">MAIN</div>}
+          {mainNavigation.map(({ label, icon: Icon }) => (
+            <button
+              key={label}
+              type="button"
+              title={label}
+              className={`nav-item ${page === label ? 'active' : ''}`}
+              onClick={() => { onNavigate(label); onClose() }}
+            >
+              <Icon size={18} strokeWidth={1.9} />
+              {!collapsed && <span>{label}</span>}
+              {!collapsed && label === 'Opportunities' && applicationsCount > 0 && (
+                <span className="nav-count">{applicationsCount}</span>
+              )}
+            </button>
+          ))}
+
+          <div className="nav-divider" />
+          {!collapsed && <div className="workspace-label">MENTOR &amp; ACCOUNT</div>}
+          {secondaryNavigation.map(({ label, icon: Icon }) => (
+            <button
+              key={label}
+              type="button"
+              title={label}
+              className={`nav-item ${page === label ? 'active' : ''}`}
+              onClick={() => { onNavigate(label); onClose() }}
+            >
+              <Icon size={18} strokeWidth={1.9} />
+              {!collapsed && <span>{label}</span>}
             </button>
           ))}
         </nav>
+
         <div className="sidebar-spacer" />
-        <div className="sidebar-help">
-          <div className="help-icon"><CircleHelp size={18} /></div>
-          <div><strong>Need a hand?</strong><span>Visit our help center</span></div>
-          <ArrowUpRight size={15} />
-        </div>
-        <div className="sidebar-profile">
-          <div className="avatar">{profile.name.split(' ').map((part) => part[0]).slice(0, 2).join('')}</div>
-          <div className="profile-copy"><strong>{profile.name}</strong><span>{ROLE_DISPLAY[userRole] || 'Student account'}</span></div>
-          <MoreHorizontal size={19} />
-        </div>
+        <button
+          type="button"
+          className="sidebar-profile sidebar-profile-btn"
+          title="Open My Profile"
+          onClick={() => { onNavigate('My Profile'); onClose() }}
+        >
+          <div className="avatar">{initials}</div>
+          {!collapsed && (
+            <div className="profile-copy">
+              <strong>{profile.name}</strong>
+              <span>{profile.targetRole || 'Student'}</span>
+            </div>
+          )}
+        </button>
       </aside>
     </>
   )

@@ -7,7 +7,6 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     DateTime,
-    ForeignKey,
     Integer,
     String,
     UniqueConstraint,
@@ -54,10 +53,6 @@ class User(Base):
             "graduation_year IS NULL OR graduation_year BETWEEN 1900 AND 2100",
             name="ck_users_graduation_year_range",
         ),
-        CheckConstraint(
-            "role IN ('student', 'faculty', 'admin')",
-            name="ck_users_role_valid",
-        ),
     )
 
     # ==========================================
@@ -94,20 +89,6 @@ class User(Base):
 
     target_role: Mapped[str | None] = mapped_column(
         String(150),
-    )
-
-    role: Mapped[str] = mapped_column(
-        String(20),
-        nullable=False,
-        default="student",
-        server_default=text("'student'"),
-        index=True,
-    )
-
-    college_id: Mapped[int | None] = mapped_column(
-        ForeignKey("colleges.id", ondelete="SET NULL"),
-        nullable=True,
-        index=True,
     )
 
     is_active: Mapped[bool] = mapped_column(

@@ -41,14 +41,12 @@ class TestSecurityAndProductionReadiness(unittest.TestCase):
             name="Security Test User",
             email="sec_test@example.com",
             hashed_password=hash_password("SecurePass123!"),
-            role="student",
             target_role="Software Developer",
         )
         self.disabled_user = User(
             name="Disabled User",
             email="disabled_test@example.com",
             hashed_password=hash_password("SecurePass123!"),
-            role="student",
             is_active=False,
         )
         self.db.add_all([self.user, self.disabled_user])
@@ -85,6 +83,18 @@ class TestSecurityAndProductionReadiness(unittest.TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.json()["status"], "ready")
         self.assertEqual(r.json()["database"], "connected")
+
+    def test_college_and_faculty_endpoints_are_removed(self) -> None:
+        for path in (
+            "/college/my-enrollment",
+            "/college/faculty/overview",
+            "/college/admin/overview",
+        ):
+            self.assertEqual(
+                self.client.get(path, headers=self.headers).status_code,
+                404,
+                f"Expected {path} to be removed (404)",
+            )
 
     def test_jwt_expiration_tampering_and_deactivated_account_rejection(self) -> None:
         # Expired token rejected

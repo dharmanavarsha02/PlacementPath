@@ -496,12 +496,6 @@ export function DashboardPage({
       color: 'purple',
     },
 
-    'faculty-task-completed': {
-      icon: CheckCircle2,
-      detail: 'College task',
-      color: 'green',
-    },
-
   }
 
 

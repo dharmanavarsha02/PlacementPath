@@ -82,7 +82,6 @@ def register(
             detail="Email already registered",
         )
 
-    # Public registration always assigns the least-privileged 'student' role.
     new_user = User(
         name=name,
         email=email,
@@ -90,7 +89,6 @@ def register(
         college=data.college,
         graduation_year=data.graduation_year,
         target_role=data.target_role,
-        role="student",
     )
 
     db.add(new_user)

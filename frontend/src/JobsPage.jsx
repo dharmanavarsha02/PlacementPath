@@ -118,8 +118,12 @@ export function JobsPage({
   refreshSkills,
   refreshApplications,
   refreshActivities,
+  initialSavedOnly = false,
 }) {
-  const [filters, setFilters] = useState(INITIAL_FILTERS)
+  const [filters, setFilters] = useState(() => ({
+    ...INITIAL_FILTERS,
+    saved_only: Boolean(initialSavedOnly),
+  }))
   const [discovery, setDiscovery] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')

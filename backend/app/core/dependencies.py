@@ -1,4 +1,3 @@
-from collections.abc import Callable
 import jwt
 
 from fastapi import Depends, HTTPException, status
@@ -36,35 +35,7 @@ def get_current_user(
     if not user.is_active:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="This account has been deactivated. Contact your college administrator.",
+            detail="This account has been deactivated.",
         )
 
     return user
-
-
-def require_roles(*allowed_roles: str) -> Callable[..., User]:
-    def dependency(current_user: User = Depends(get_current_user)) -> User:
-        if current_user.role not in allowed_roles:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="You do not have permission to access this resource.",
-            )
-        return current_user
-
-    return dependency
-
-
-def require_college_role(*allowed_roles: str) -> Callable[..., User]:
-    def dependency(current_user: User = Depends(require_roles(*allowed_roles))) -> User:
-        if current_user.college_id is None:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Your account is not assigned to an authorized college workspace.",
-            )
-        return current_user
-
-    return dependency
-
-
-require_faculty_or_admin = require_college_role("faculty", "admin")
-require_college_admin = require_college_role("admin")

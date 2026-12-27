@@ -15,22 +15,28 @@ import {
 
 import DashboardPage from './DashboardPage.jsx'
 
-const ReadinessPage = lazy(() => import('./ReadinessPage.jsx'))
-const RoadmapPage = lazy(() => import('./RoadmapPage.jsx'))
-const DsaPage = lazy(() => import('./DsaPage.jsx'))
-const DsaAnalyticsPage = lazy(() => import('./DsaAnalyticsPage.jsx'))
-const AiAssistantPage = lazy(() => import('./AiAssistantPage.jsx'))
-const CodingProfilesPage = lazy(() => import('./CodingProfilesPage.jsx'))
-const SkillsPage = lazy(() => import('./SkillsPage.jsx'))
-const ApplicationsPage = lazy(() => import('./ApplicationsPage.jsx'))
-const JobsPage = lazy(() => import('./JobsPage.jsx'))
+const PreparationHubPage = lazy(() => import('./PreparationHubPage.jsx'))
+const ProgressHubPage = lazy(() => import('./ProgressHubPage.jsx'))
 const InterviewsPage = lazy(() => import('./InterviewsPage.jsx'))
-const ResumePage = lazy(() => import('./ResumePage.jsx'))
-const ResumeAnalyzerPage = lazy(() => import('./ResumeAnalyzerPage.jsx'))
-const CollegeTasksPage = lazy(() => import('./CollegeTasksPage.jsx'))
-const FacultyDashboardPage = lazy(() => import('./FacultyDashboardPage.jsx'))
-const AdminConsolePage = lazy(() => import('./AdminConsolePage.jsx'))
+const OpportunitiesHubPage = lazy(() => import('./OpportunitiesHubPage.jsx'))
+const ProfileHubPage = lazy(() => import('./ProfileHubPage.jsx'))
+const AiAssistantPage = lazy(() => import('./AiAssistantPage.jsx'))
 const SettingsPage = lazy(() => import('./SettingsPage.jsx'))
+
+const LEGACY_ROUTE_MAP = {
+  'Placement Readiness': { page: 'My Progress', tab: 'readiness' },
+  'DSA Analytics': { page: 'My Progress', tab: 'dsa-analytics' },
+  'DSA Tracker': { page: 'My Preparation', tab: 'dsa' },
+  'Learning Roadmap': { page: 'My Preparation', tab: 'roadmap' },
+  Skills: { page: 'My Preparation', tab: 'skills' },
+  'Mock Interviews': { page: 'Interview Preparation', tab: null },
+  'Job Discovery': { page: 'Opportunities', tab: 'discover' },
+  Applications: { page: 'Opportunities', tab: 'applications' },
+  'Resume & Portfolio': { page: 'My Profile', tab: 'portfolio' },
+  'Resume Analyzer': { page: 'My Profile', tab: 'analyzer' },
+  'Coding Profiles': { page: 'My Profile', tab: 'coding-profiles' },
+  'AI Assistant': { page: 'AI Mentor', tab: null },
+}
 
 import {
   getCurrentUser,
@@ -368,11 +374,29 @@ function Workspace({
   const [page, setPage] =
     useState('Dashboard')
 
+  const [hubTab, setHubTab] =
+    useState({})
+
   const [search, setSearch] =
     useState('')
 
   const [sidebarOpen, setSidebarOpen] =
     useState(false)
+
+  const [sidebarCollapsed, setSidebarCollapsed] =
+    useState(false)
+
+  const navigateTo = useCallback((target) => {
+    const mapped = LEGACY_ROUTE_MAP[target]
+    if (mapped) {
+      setPage(mapped.page)
+      if (mapped.tab) {
+        setHubTab((prev) => ({ ...prev, [mapped.page]: mapped.tab }))
+      }
+      return
+    }
+    setPage(target)
+  }, [])
 
   const [feedback, setFeedback] =
     useState(null)
@@ -889,7 +913,7 @@ function Workspace({
 
     search,
 
-    onNavigate: setPage,
+    onNavigate: navigateTo,
 
     token,
 
@@ -1091,69 +1115,45 @@ function Workspace({
 
     Dashboard: dashboardContent,
 
-    'Placement Readiness':
+    'My Preparation':
 
-      <ReadinessPage {...sharedProps} />,
+      <PreparationHubPage
+        key={`prep-${hubTab['My Preparation'] || 'roadmap'}`}
+        initialTab={hubTab['My Preparation'] || 'roadmap'}
+        {...sharedProps}
+      />,
 
-    'DSA Tracker':
+    'My Progress':
 
-      <DsaPage {...sharedProps} />,
+      <ProgressHubPage
+        key={`prog-${hubTab['My Progress'] || 'readiness'}`}
+        initialTab={hubTab['My Progress'] || 'readiness'}
+        {...sharedProps}
+      />,
 
-    'DSA Analytics':
-
-      <DsaAnalyticsPage {...sharedProps} />,
-
-    'AI Assistant':
-
-      <AiAssistantPage {...sharedProps} />,
-
-    'Coding Profiles':
-
-      <CodingProfilesPage {...sharedProps} />,
-
-    Skills:
-
-      <SkillsPage {...sharedProps} />,
-
-    'Learning Roadmap':
-
-      <RoadmapPage {...sharedProps} />,
-
-    'Job Discovery':
-
-      <JobsPage {...sharedProps} />,
-
-    Applications:
-
-      <ApplicationsPage {...sharedProps} />,
-
-    'Mock Interviews':
+    'Interview Preparation':
 
       <InterviewsPage {...sharedProps} />,
 
-    'Resume & Portfolio':
+    Opportunities:
 
-      <ResumePage {...sharedProps} />,
+      <OpportunitiesHubPage
+        key={`opp-${hubTab.Opportunities || 'discover'}`}
+        initialTab={hubTab.Opportunities || 'discover'}
+        {...sharedProps}
+      />,
 
-    'Resume Analyzer':
+    'My Profile':
 
-      <ResumeAnalyzerPage {...sharedProps} />,
+      <ProfileHubPage
+        key={`prof-${hubTab['My Profile'] || 'portfolio'}`}
+        initialTab={hubTab['My Profile'] || 'portfolio'}
+        {...sharedProps}
+      />,
 
-    'College Tasks':
+    'AI Mentor':
 
-      <CollegeTasksPage {...sharedProps} />,
-
-    'Faculty Dashboard':
-
-      user.role === 'faculty' || user.role === 'admin'
-        ? <FacultyDashboardPage {...sharedProps} />
-        : dashboardContent,
-
-    'Admin Console':
-
-      user.role === 'admin'
-        ? <AdminConsolePage {...sharedProps} />
-        : dashboardContent,
+      <AiAssistantPage {...sharedProps} />,
 
     Settings:
 
@@ -1178,7 +1178,7 @@ function Workspace({
   return (
 
     <div
-      className={`app-shell theme-${currentTheme}`}
+      className={`app-shell theme-${currentTheme} ${sidebarCollapsed ? 'shell-collapsed' : ''}`}
     >
 
       <Sidebar
@@ -1187,15 +1187,17 @@ function Workspace({
 
         profile={data.profile}
 
-        userRole={user.role || 'student'}
-
         applicationsCount={activeApplications}
 
-        onNavigate={setPage}
+        onNavigate={navigateTo}
 
         open={sidebarOpen}
 
         onClose={() => setSidebarOpen(false)}
+
+        collapsed={sidebarCollapsed}
+
+        onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
 
       />
 
@@ -1214,7 +1216,7 @@ function Workspace({
 
           profile={data.profile}
 
-          onNavigate={setPage}
+          onNavigate={navigateTo}
 
           onLogout={onLogout}
 

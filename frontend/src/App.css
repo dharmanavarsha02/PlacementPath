@@ -28,6 +28,16 @@
 .nav-item.active svg { color: #6659d8; }
 .nav-count { display: grid; min-width: 20px; height: 20px; place-items: center; margin-left: auto; border-radius: 6px; background: #f3f4f8; color: #85899a; font-size: 10px; }
 .sidebar-spacer { flex: 0 0 8px; }
+.nav-divider { height: 1px; margin: 10px 8px 12px; background: #eff0f5; flex: 0 0 auto; }
+.sidebar-collapse-btn { margin-left: auto; }
+.sidebar.sidebar-collapsed { width: 76px; padding: 20px 12px 14px; }
+.sidebar.sidebar-collapsed .brand { justify-content: center; padding: 1px 0 20px; flex-wrap: wrap; gap: 8px; }
+.sidebar.sidebar-collapsed .sidebar-collapse-btn { margin-left: 0; }
+.sidebar.sidebar-collapsed .nav-item { justify-content: center; padding: 0; }
+.sidebar.sidebar-collapsed .sidebar-profile { justify-content: center; padding: 12px 0 2px; }
+.sidebar-profile-btn { width: 100%; border: 0; border-top: 1px solid #f0f1f5; background: transparent; text-align: left; cursor: pointer; }
+.sidebar-profile-btn:hover { background: #f8f7ff; border-radius: 8px; }
+.app-shell.shell-collapsed .main-area { margin-left: 76px; }
 .sidebar-help { display: flex; align-items: center; gap: 10px; margin: 0 1px 14px; padding: 12px 9px; border: 1px solid #eff0f5; border-radius: 9px; color: #898d9b; }
 .help-icon { display: grid; width: 30px; height: 30px; flex: 0 0 auto; place-items: center; border-radius: 8px; background: #f4f3ff; color: #7164df; }
 .sidebar-help div:nth-child(2) { display: grid; gap: 3px; flex: 1; }

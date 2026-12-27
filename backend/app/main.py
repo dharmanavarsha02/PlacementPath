@@ -43,17 +43,6 @@ from app.models.resume_analysis import ResumeAnalysis
 from app.models.mock_interview import MockInterviewSession, MockInterviewAnswer
 from app.models.job_opportunity import JobOpportunity, SavedOpportunity
 from app.models.readiness_snapshot import ReadinessSnapshot
-from app.models.college import (
-    College,
-    Department,
-    AcademicBatch,
-    Section,
-    StudentEnrollment,
-    FacultyAssignment,
-    FacultyAssignedTask,
-    StudentTaskCompletion,
-    AuditLog,
-)
 
 
 # ==========================================
@@ -78,7 +67,6 @@ from app.routers.resume_analyzer import router as resume_analyzer_router
 from app.routers.mock_interview import router as mock_interview_router
 from app.routers.job_opportunity import router as job_opportunity_router
 from app.routers.readiness import router as readiness_router
-from app.routers.college import router as college_router
 
 
 # ==========================================
@@ -272,5 +260,3 @@ app.include_router(mock_interview_router)
 app.include_router(job_opportunity_router)
 
 app.include_router(readiness_router)
-
-app.include_router(college_router)

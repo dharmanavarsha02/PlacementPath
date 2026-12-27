@@ -20,17 +20,6 @@ from .resume_analysis import ResumeAnalysis
 from .mock_interview import MockInterviewSession, MockInterviewAnswer
 from .job_opportunity import JobOpportunity, SavedOpportunity
 from .readiness_snapshot import ReadinessSnapshot
-from .college import (
-    College,
-    Department,
-    AcademicBatch,
-    Section,
-    StudentEnrollment,
-    FacultyAssignment,
-    FacultyAssignedTask,
-    StudentTaskCompletion,
-    AuditLog,
-)
 
 
 __all__ = [
@@ -61,13 +50,4 @@ __all__ = [
     "JobOpportunity",
     "SavedOpportunity",
     "ReadinessSnapshot",
-    "College",
-    "Department",
-    "AcademicBatch",
-    "Section",
-    "StudentEnrollment",
-    "FacultyAssignment",
-    "FacultyAssignedTask",
-    "StudentTaskCompletion",
-    "AuditLog",
 ]

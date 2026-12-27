@@ -102,7 +102,6 @@ def complete_oauth_login(
                 name=name,
                 email=email,
                 hashed_password=None,
-                role="student",
             )
 
             db.add(user)
