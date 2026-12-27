@@ -15,7 +15,7 @@ from .oauth_login_code import OAuthLoginCode
 from .oauth_link_intent import OAuthLinkIntent
 from .coding_profile import CodingProfile
 from .dsa_target import DSATarget
-from .ai_chat import AIChatSession, AIChatMessage
+from .ai_chat import AIChatSession, AIChatMessage, DSAGuidanceLog
 from .resume_analysis import ResumeAnalysis
 from .mock_interview import MockInterviewSession, MockInterviewAnswer
 from .job_opportunity import JobOpportunity, SavedOpportunity
@@ -51,6 +51,7 @@ __all__ = [
     "DSATarget",
     "AIChatSession",
     "AIChatMessage",
+    "DSAGuidanceLog",
     "ResumeAnalysis",
     "MockInterviewSession",
     "MockInterviewAnswer",

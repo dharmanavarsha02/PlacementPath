@@ -133,6 +133,20 @@ class StudentProfile(Base):
         server_default=text("'{}'::jsonb"),
     )
 
+    # Phase 5: study intensity mode (standard | light | exam_period) and AI Mentor preferences
+    study_mode: Mapped[str] = mapped_column(
+        String(25),
+        nullable=False,
+        default="standard",
+        server_default=text("'standard'"),
+    )
+    mentor_preferences: Mapped[dict[str, Any]] = mapped_column(
+        JSONB,
+        nullable=False,
+        default=dict,
+        server_default=text("'{}'::jsonb"),
+    )
+
     # Onboarding lifecycle
     onboarding_completed: Mapped[bool] = mapped_column(
         Boolean,

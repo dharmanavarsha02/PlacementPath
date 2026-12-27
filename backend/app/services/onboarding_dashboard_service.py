@@ -745,12 +745,25 @@ def build_today_command_centre(
     # Contextual AI Mentor daily advice (honestly reporting active provider mode)
     provider_status = get_provider_status()
     target_role_display = user.target_role or "your target software role"
+    weak_alert: str | None = (
+        f"Weak topic flagged: {dsa_analytics.weak_topics[0].topic}"
+        if dsa_analytics.weak_topics
+        else None
+    )
+    weekly_insight = (
+        f"{int(tasks_completed_7d)} task(s) completed · {dsa_analytics.consistency.active_days_last_7}/7 active days"
+        f" ({dsa_analytics.consistency.current_streak_days}d streak)"
+    )
+
     if not profile.onboarding_completed:
         headline = "Personalise your preparation roadmap in 2 minutes"
         advice_msg = (
             "Complete your 5-step onboarding (academic profile, target role, skill levels, and daily study time) "
             "so PlacementPath can tailor your daily tasks, resource links, and revision schedule."
         )
+        reason_rec = "No onboarding preferences saved yet."
+        next_action = "Complete 5-step setup"
+        target_page = "Dashboard"
         suggested_q = "What should I study today?"
     elif dsa_analytics.due_revisions_count > 0:
         headline = f"Clear {dsa_analytics.due_revisions_count} due DSA revision(s) first"
@@ -758,6 +771,9 @@ def build_today_command_centre(
             f"Spaced repetition strengthens recall fastest. Start with your due revision item before "
             f"moving into new {target_role_display} tasks ({remaining_mins} min left today)."
         )
+        reason_rec = f"Rule: {dsa_analytics.due_revisions_count} spaced-repetition revision(s) are overdue or due today."
+        next_action = "Review due problems in My Preparation"
+        target_page = "My Preparation"
         suggested_q = "What should I revise this week?"
     elif dsa_analytics.weak_topics:
         weak_name = dsa_analytics.weak_topics[0].topic
@@ -766,21 +782,30 @@ def build_today_command_centre(
             f"Your recent attempt data shows {weak_name} as a weak topic. Focus on solving today's "
             f"scheduled problem independently before checking hints ({remaining_mins} min remaining)."
         )
-        suggested_q = f"Am I ready to move past {weak_name}?"
+        reason_rec = f"Rule: {weak_name} currently has the lowest mastery in your recorded DSA attempts."
+        next_action = f"Practise {weak_name} in My Preparation"
+        target_page = "My Preparation"
+        suggested_q = f"Why am I struggling with {weak_name.lower()}?"
     elif pending_tasks:
         headline = f"{len(pending_tasks)} focused task(s) queued ({remaining_mins} min left)"
         advice_msg = (
             f"Work through today's plan for {target_role_display} one block at a time. "
             f"Click Start to open the official platform directly, then mark Done to update My Progress."
         )
+        reason_rec = f"Matched to your {profile.study_mode.replace('_', ' ')} mode ({profile.daily_study_minutes} min/day budget)."
+        next_action = "Review full plan & weekly review in AI Mentor"
+        target_page = "AI Mentor"
         suggested_q = "What should I study today?"
     else:
         headline = "Today's plan complete — great consistency"
         advice_msg = (
             f"You completed {completed_count} task(s) today. Consider a 10-minute mock interview round "
-            f"or reviewing saved opportunities before wrapping up."
+            f"or inspecting your Weekly Review before wrapping up."
         )
-        suggested_q = "How should I prepare for software developer interviews?"
+        reason_rec = "All active tasks scheduled for today are completed."
+        next_action = "View Weekly Review in AI Mentor"
+        target_page = "AI Mentor"
+        suggested_q = "Analyse my preparation progress."
 
     days_left = (
         (profile.target_placement_date - today).days
@@ -825,5 +850,10 @@ def build_today_command_centre(
                 else f"AI Mentor ({provider_status.active_provider})"
             ),
             suggested_question=suggested_q,
+            reason_for_recommendation=reason_rec,
+            weak_topic_alert=weak_alert,
+            weekly_insight=weekly_insight,
+            suggested_next_action=next_action,
+            target_page=target_page,
         ),
     )

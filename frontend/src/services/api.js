@@ -1674,6 +1674,122 @@ export async function getMentorPreparationContext(token) {
 }
 
 
+// ==========================================
+// AI MENTOR & CENTRAL INTELLIGENCE (2.0 PHASE 5)
+// ==========================================
+
+export async function getMentorIntelligence(token) {
+  return apiRequest('/mentor/intelligence', {
+    method: 'GET',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  })
+}
+
+
+export async function updateMentorPreferences(token, payload) {
+  return apiRequest('/mentor/preferences', {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  })
+}
+
+
+export async function generateMentorDailyPlan(token, payload) {
+  return apiRequest('/mentor/daily-plan', {
+    method: 'POST',
+    timeoutMs: 20000,
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  })
+}
+
+
+export async function getMentorChatSessions(token) {
+  return apiRequest('/mentor/chat/sessions', {
+    method: 'GET',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  })
+}
+
+
+export async function getMentorChatSession(token, sessionId) {
+  return apiRequest(`/mentor/chat/sessions/${sessionId}`, {
+    method: 'GET',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  })
+}
+
+
+export async function sendMentorChat(token, payload) {
+  return apiRequest('/mentor/chat', {
+    method: 'POST',
+    timeoutMs: 25000,
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  })
+}
+
+
+export async function deleteMentorChatSession(token, sessionId) {
+  return apiRequest(`/mentor/chat/sessions/${sessionId}`, {
+    method: 'DELETE',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  })
+}
+
+
+export async function getMentorDsaProblems(token) {
+  return apiRequest('/mentor/dsa-problems', {
+    method: 'GET',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  })
+}
+
+
+export async function requestMentorDsaGuidance(token, payload) {
+  return apiRequest('/mentor/dsa-guidance', {
+    method: 'POST',
+    timeoutMs: 25000,
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  })
+}
+
+
+export async function getMentorWeeklyReview(token) {
+  return apiRequest('/mentor/weekly-review', {
+    method: 'GET',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  })
+}
+
+
+
 
 
 

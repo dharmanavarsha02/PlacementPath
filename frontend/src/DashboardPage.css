@@ -792,6 +792,40 @@
   font-style: italic;
 }
 
+.cmd-mentor-reason {
+  margin-top: 7px;
+  padding: 6px 9px;
+  border-radius: 7px;
+  background: #f7f6ff;
+  border: 1px solid #e8e5fb;
+  color: #4f4a7a;
+  font-size: 11px;
+}
+
+.cmd-mentor-alert {
+  margin-top: 6px;
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #fdecef;
+  color: #b43949;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.cmd-mentor-insight {
+  display: block;
+  margin-top: 6px;
+  color: #7b8096;
+  font-size: 10.5px;
+}
+
+.cmd-mentor-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 /* Dark theme support */
 .theme-dark .cmd-header-strip {
   background: linear-gradient(95deg, #1d2031 0%, #22253a 100%);

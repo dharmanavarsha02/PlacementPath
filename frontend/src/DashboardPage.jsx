@@ -724,20 +724,43 @@ export function DashboardPage({
           <div className="cmd-mentor-body">
             <strong>{advice?.headline}</strong>
             <p>{advice?.message}</p>
+            {advice?.reason_for_recommendation && (
+              <div className="cmd-mentor-reason">
+                <strong>Why:</strong> {advice.reason_for_recommendation}
+              </div>
+            )}
+            {advice?.weak_topic_alert && (
+              <div className="cmd-mentor-alert">{advice.weak_topic_alert}</div>
+            )}
+            {advice?.weekly_insight && (
+              <small className="cmd-mentor-insight">Weekly pulse: {advice.weekly_insight}</small>
+            )}
           </div>
 
           <div className="cmd-mentor-footer">
             <span className="cmd-mentor-prompt">
               Try asking: “{advice?.suggested_question || 'What should I revise this week?'}”
             </span>
-            <Button
-              type="button"
-              variant="secondary"
-              icon={Sparkles}
-              onClick={() => onNavigate?.('AI Mentor')}
-            >
-              Open AI Mentor
-            </Button>
+            <div className="cmd-mentor-btns">
+              {advice?.target_page && advice.target_page !== 'AI Mentor' && (
+                <Button
+                  type="button"
+                  variant="subtle"
+                  icon={ArrowRight}
+                  onClick={() => onNavigate?.(advice.target_page)}
+                >
+                  {advice.suggested_next_action || `Open ${advice.target_page}`}
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant="secondary"
+                icon={Sparkles}
+                onClick={() => onNavigate?.('AI Mentor')}
+              >
+                Open AI Mentor
+              </Button>
+            </div>
           </div>
         </section>
       </div>

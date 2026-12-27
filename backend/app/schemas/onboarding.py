@@ -190,6 +190,11 @@ class MentorDailyAdviceResponse(BaseModel):
     provider_mode: str
     provider_label: str
     suggested_question: str
+    reason_for_recommendation: str | None = None
+    weak_topic_alert: str | None = None
+    weekly_insight: str | None = None
+    suggested_next_action: str | None = None
+    target_page: str = "AI Mentor"
 
 
 class TodayCommandCentreResponse(BaseModel):

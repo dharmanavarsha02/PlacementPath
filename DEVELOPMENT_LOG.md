@@ -554,3 +554,39 @@ All endpoints require `Authorization: Bearer <jwt>` and enforce strict `user_id 
 - **Automated Backend Tests:** **60/60 passing** (`18.24s`), including 6 new comprehensive Phase 4 integration test methods in `backend/tests/test_preparation_and_progress.py`.
 - **Frontend Quality Gates:** ESLint **0 errors, 0 warnings**; Vite production build clean.
 - **Live Browser Verification (`1440×900` + `390×844` mobile):** Verified all 6 tracks, DSA `Hashing` resource completion, external `LeetCode` launch without auto-solving, assisted attempt (`3d` revision) → independent reattempt (`7d` revision, zero double counting), Dashboard & My Progress sync, Development milestone, Communication practice session + disclaimer, logout/re-login persistence, and mobile responsiveness with **0 console errors and 0 HTTP 4xx/5xx errors**.
+
+
+---
+
+## PlacementPath 2.0 — Phase 5: AI Mentor & Central Intelligence
+
+### What Was Implemented
+1. **Additive PostgreSQL Migration (`9e31f4a2b710_add_phase5_mentor_intelligence_tables.py`, revises `7b42c9e1a308`)**:
+   - Added `student_profiles.study_mode` (`standard | light | exam_period`, default `standard`, PostgreSQL `CHECK` constraint) and `student_profiles.mentor_preferences` (`JSONB`).
+   - Added `ai_chat_messages.metadata_json` (`JSONB`) to persist structured `recorded_facts`, `recommendations`, `action_links`, and `engine_source` per assistant turn without changing legacy `/assistant/*` tables.
+   - Created `dsa_guidance_logs` (`stage_requested BETWEEN 1 AND 6`, `explicit_solution_confirmed`, `engine_source`) strictly isolated from `coding_problem_attempts` and `dsa_problems` so requesting hints or explanations never marks a problem solved.
+2. **Unified Student Intelligence & Adaptive Planning Engine (`backend/app/services/mentor_intelligence_service.py`, `backend/app/schemas/mentor.py`, `backend/app/routers/mentor.py`)**:
+   - **`GET /mentor/intelligence` & `PUT /mentor/preferences`:** Aggregates real stored student state across profile, unified 6-track progress, coding attempts, independent vs. assisted breakdown, overdue/upcoming revisions, milestones, communication logs, today's tasks, and explainable `compute_placement_readiness`. Computes transparent adaptive rules (`STUDY_MODE_ADAPTATION`, `OVERDUE_REVISIONS`, `REPEATED_FAILURES`, `ASSISTED_REATTEMPT`, `DIFFICULTY_PROGRESSION`, `INACTIVE_TRACK`, `NEW_STUDENT_START`, `COMPLETE_TODAY_PLAN`).
+   - **`POST /mentor/daily-plan`:** Intelligent Daily Planner honoring `available_minutes`, `study_mode` caps (`light <= 45 min`, `exam_period <= 30 min`), and disabled tracks; attaches an explicit `reason` per task; preserves all completed tasks on Dashboard regeneration (`apply_to_dashboard=True`).
+   - **`GET/POST/DELETE /mentor/chat/*`:** Context-aware AI Mentor Chat with live PostgreSQL context on every turn (not stale chat history), sliding 8-message memory window, student isolation (`404` on cross-student session IDs), prompt-injection resistance (`_detect_prompt_injection`), PII stripping before optional external LLM calls, strict output validation (`_validate_external_ai_reply`), and automatic deterministic fallback.
+   - **`GET /mentor/dsa-problems` & `POST /mentor/dsa-guidance`:** 6-Stage Progressive Guided DSA Coach (`1. Understand → 2. Concept → 3. Small Hint → 4. Approach → 5. Pseudocode → 6. Code Explanation & Solution`). Stage 6 returns HTTP `400` unless `explicit_solution_confirmed=True` and logs exclusively to `dsa_guidance_logs`.
+   - **`GET /mentor/weekly-review`:** Honest 7-day vs. prior-7-day performance review; omits week-over-week % changes when `has_previous_week_data=False` and returns `null` independent/assisted percentages when zero problems are solved.
+   - **Rate Limiting:** Applied server-side via `app.core.rate_limiter` (`30/10m` chat, `25/10m` daily plan, `40/10m` DSA guidance).
+3. **Dashboard Intelligence Integration (`backend/app/services/onboarding_dashboard_service.py`, `frontend/src/DashboardPage.jsx`)**:
+   - Enriched `GET /dashboard/today` mentor recommendation with `reason_for_recommendation`, `weak_topic_alert`, `weekly_insight`, `suggested_next_action`, and direct `target_page` navigation while keeping the compact above-the-fold Dashboard layout intact.
+4. **Redesigned AI Mentor Studio (`frontend/src/AiAssistantPage.jsx`, `frontend/src/AiAssistantPage.css`)**:
+   - Four integrated tabs (`AI Mentor Chat`, `Smart Planner & Guidance`, `Guided DSA Coach`, `Weekly Review`) sharing a live 5-metric student context bar, transparent `Deterministic Coach (No API Key Configured)` / active AI provider badge, mobile responsive layout, and zero extra sidebar items.
+
+### AI Provider Configuration (Zero Mandatory Paid Dependencies)
+- Configured strictly via `backend/.env`: `AI_PROVIDER=auto|gemini|openai_compatible|fallback`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `OPENAI_API_KEY`, `OPENAI_API_BASE`, `OPENAI_MODEL`.
+- Currently operates in **zero-cost deterministic intelligence mode** (no API key configured); every UI surface explicitly labels the engine source.
+
+### Verification Results
+- **Database Migration:** `alembic upgrade head` → `9e31f4a2b710 (head)`.
+- **Automated Backend Tests:** **68/68 passing** (`11.13s`), including 8 new comprehensive Phase 5 test suites in `backend/tests/test_mentor_intelligence.py` verifying all 15 mandatory scenarios (new vs. experienced student, weak hashing, overdue revisions, study time & light/exam caps, disabled tracks, incomplete tasks, unavailable AI provider & invalid HTML AI response fallback, cross-student isolation & prompt injection refusal, completed-task preservation during plan regeneration, dynamic post-progress recommendation updates, conversation persistence, 6-stage Guided DSA isolation & Stage 6 confirmation gate, and all 60 Phase 1–4 tests).
+- **Frontend Quality Gates:** ESLint **0 errors, 0 warnings**; Vite production build clean.
+- **Live Browser Verification (`1440×900` + `390×844` mobile):** Verified Dashboard Mentor Intelligence card, structured AI Mentor Chat (`Recorded Facts` / `Recommended Next Steps` / `Action Links`), Smart Planner (`Standard` / `Light Day` / `Exam Period` + `Sync to Dashboard` preserving completed tasks), 6-Stage Guided DSA Coach (Stage 6 blocked without confirmation, unlocked with checkbox, zero impact on verified solved counts), Weekly Review, conversation persistence across logout/re-login, mobile layout, and polished styled tab controls — **0 console errors and 0 unexpected HTTP 4xx/5xx errors**.
+
+### Technical Interview Concepts & Questions (Phase 5)
+- **Why combine deterministic intelligence with optional LLMs instead of calling an LLM directly?** Deterministic SQL analytics guarantee zero hallucinated statistics, zero cost when unconfigured, sub-100ms latency, and predictable graceful degradation when external APIs fail or return malformed output; the LLM only enhances natural-language explanation on top of verified server-side facts.
+- **How do you prevent prompt injection and cross-tenant leakage in an AI Mentor?** Enforce ownership filters (`user_id == current_user.id`) at every DB query before constructing context, strip PII (emails/names) from outbound LLM prompts, run regex/rule screening for system-override attempts, validate outbound LLM replies against length/markup rules, and never allow LLM output to invoke write mutations on student tables directly.
