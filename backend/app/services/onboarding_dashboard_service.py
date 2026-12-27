@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from app.data.resource_catalog import (
@@ -55,14 +56,23 @@ def get_or_create_student_profile(db: Session, user: User) -> StudentProfile:
     if profile is not None:
         return profile
 
-    profile = StudentProfile(
-        user_id=user.id,
-        enabled_tracks=list(DEFAULT_ENABLED_TRACKS),
-        preferred_study_days=list(DEFAULT_STUDY_DAYS),
-        skill_assessment=SkillAssessmentPayload().model_dump(),
+    stmt = (
+        pg_insert(StudentProfile)
+        .values(
+            user_id=user.id,
+            enabled_tracks=list(DEFAULT_ENABLED_TRACKS),
+            preferred_study_days=list(DEFAULT_STUDY_DAYS),
+            skill_assessment=SkillAssessmentPayload().model_dump(),
+        )
+        .on_conflict_do_nothing(index_elements=["user_id"])
     )
-    db.add(profile)
-    db.flush()
+    db.execute(stmt)
+    db.commit()
+
+    profile = db.scalar(
+        select(StudentProfile).where(StudentProfile.user_id == user.id)
+    )
+    assert profile is not None
     return profile
 
 
