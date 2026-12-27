@@ -1526,6 +1526,155 @@ export async function performDailyTaskAction(token, taskId, action, rescheduleDa
 }
 
 
+// ==========================================
+// UNIFIED PREPARATION & PROGRESS API (2.0 PHASE 4)
+// ==========================================
+
+export async function getPreparationOverview(token) {
+  return apiRequest('/preparation/overview', {
+    method: 'GET',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  })
+}
+
+
+export async function updateEnabledTracks(token, enabledTracks) {
+  return apiRequest('/preparation/tracks/preferences', {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ enabled_tracks: enabledTracks }),
+  })
+}
+
+
+export async function getPreparationTrackDetail(token, trackSlug) {
+  return apiRequest(`/preparation/tracks/${encodeURIComponent(trackSlug)}`, {
+    method: 'GET',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  })
+}
+
+
+export async function updateTrackFocus(token, trackSlug, payload) {
+  return apiRequest(`/preparation/tracks/${encodeURIComponent(trackSlug)}/focus`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  })
+}
+
+
+export async function toggleTopicResource(token, payload) {
+  return apiRequest('/preparation/resources/toggle', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  })
+}
+
+
+export async function recordCodingAttempt(token, payload) {
+  return apiRequest('/preparation/attempts', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  })
+}
+
+
+export async function getProblemAttempts(token, problemKey) {
+  return apiRequest(`/preparation/attempts/${encodeURIComponent(problemKey)}`, {
+    method: 'GET',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  })
+}
+
+
+export async function createDevelopmentMilestone(token, payload) {
+  return apiRequest('/preparation/development/milestones', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  })
+}
+
+
+export async function updateDevelopmentMilestone(token, milestoneId, payload) {
+  return apiRequest(`/preparation/development/milestones/${milestoneId}`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  })
+}
+
+
+export async function deleteDevelopmentMilestone(token, milestoneId) {
+  return apiRequest(`/preparation/development/milestones/${milestoneId}`, {
+    method: 'DELETE',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  })
+}
+
+
+export async function createCommunicationSession(token, payload) {
+  return apiRequest('/preparation/communication/sessions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  })
+}
+
+
+export async function getUnifiedProgress(token) {
+  return apiRequest('/progress/unified', {
+    method: 'GET',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  })
+}
+
+
+export async function getMentorPreparationContext(token) {
+  return apiRequest('/preparation/mentor-context', {
+    method: 'GET',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  })
+}
+
+
+
 
 
 

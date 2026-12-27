@@ -31,6 +31,12 @@ if TYPE_CHECKING:
     from .job_opportunity import SavedOpportunity
     from .readiness_snapshot import ReadinessSnapshot
     from .student_profile import StudentProfile
+    from .preparation import (
+        CodingProblemAttempt,
+        CommunicationSession,
+        DevelopmentMilestone,
+        TopicResourceProgress,
+    )
 
 
 class User(Base):
@@ -189,6 +195,30 @@ class User(Base):
     student_profile: Mapped[StudentProfile | None] = relationship(
         back_populates="user",
         uselist=False,
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
+    coding_attempts: Mapped[list[CodingProblemAttempt]] = relationship(
+        back_populates="user",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
+    topic_resource_progress: Mapped[list[TopicResourceProgress]] = relationship(
+        back_populates="user",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
+    development_milestones: Mapped[list[DevelopmentMilestone]] = relationship(
+        back_populates="user",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
+    communication_sessions: Mapped[list[CommunicationSession]] = relationship(
+        back_populates="user",
         cascade="all, delete-orphan",
         passive_deletes=True,
     )

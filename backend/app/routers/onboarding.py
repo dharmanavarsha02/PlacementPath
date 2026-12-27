@@ -9,7 +9,9 @@ from app.database import get_db
 from app.models.activity import Activity
 from app.models.daily_task import DailyTask
 from app.models.dsa_problem import DSAProblem
+from app.models.preparation import TopicResourceProgress
 from app.models.user import User
+from app.data.preparation_curriculum import RESOURCES_BY_KEY
 from app.schemas.onboarding import (
     ActionableDailyTaskResponse,
     CustomDailyTaskCreateRequest,
@@ -185,6 +187,37 @@ def perform_daily_task_action(
                     prob.revision_count = (prob.revision_count or 0) + 1
                     prob.last_revised_at = now
                     prob.next_revision_at = now + timedelta(days=7)
+
+            # Bi-directional sync: if task URL matches a curriculum resource, mark it complete in My Preparation
+            if task.resource_url:
+                norm_url = task.resource_url.strip().rstrip("/").lower()
+                for res_key, (topic, res) in RESOURCES_BY_KEY.items():
+                    if res.url and res.url.strip().rstrip("/").lower() == norm_url:
+                        existing_res = db.scalar(
+                            select(TopicResourceProgress).where(
+                                TopicResourceProgress.user_id == current_user.id,
+                                TopicResourceProgress.track_slug == topic.track_slug,
+                                TopicResourceProgress.topic_slug == topic.slug,
+                                TopicResourceProgress.resource_key == res_key,
+                            )
+                        )
+                        if existing_res is None:
+                            db.add(
+                                TopicResourceProgress(
+                                    user_id=current_user.id,
+                                    track_slug=topic.track_slug,
+                                    topic_slug=topic.slug,
+                                    resource_key=res_key,
+                                    resource_type=res.resource_type,
+                                    completed=True,
+                                    completed_at=now,
+                                    next_revision_at=now + timedelta(days=14),
+                                )
+                            )
+                        else:
+                            existing_res.completed = True
+                            existing_res.completed_at = now
+                        break
 
     elif payload.action == "undo":
         task.status = "pending"

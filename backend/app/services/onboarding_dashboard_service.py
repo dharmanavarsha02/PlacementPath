@@ -376,6 +376,12 @@ def generate_today_plan(
         ).all()
     }
     weak_topics_lower = {w.topic.lower() for w in dsa_analytics.weak_topics}
+    focus_dsa_slug = (profile.track_focus_topics or {}).get("dsa")
+    if focus_dsa_slug:
+        from app.data.preparation_curriculum import TOPICS_BY_SLUG
+        focus_topic_obj = TOPICS_BY_SLUG.get(focus_dsa_slug)
+        if focus_topic_obj is not None:
+            weak_topics_lower.add(focus_topic_obj.title.lower())
 
     created_tasks: list[DailyTask] = []
 

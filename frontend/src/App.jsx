@@ -1153,16 +1153,16 @@ function Workspace({
     'My Preparation':
 
       <PreparationHubPage
-        key={`prep-${hubTab['My Preparation'] || 'roadmap'}`}
-        initialTab={hubTab['My Preparation'] || 'roadmap'}
+        key={`prep-${hubTab['My Preparation'] || 'tracks'}`}
+        initialTab={hubTab['My Preparation'] || 'tracks'}
         {...sharedProps}
       />,
 
     'My Progress':
 
       <ProgressHubPage
-        key={`prog-${hubTab['My Progress'] || 'readiness'}`}
-        initialTab={hubTab['My Progress'] || 'readiness'}
+        key={`prog-${hubTab['My Progress'] || 'unified'}`}
+        initialTab={hubTab['My Progress'] || 'unified'}
         {...sharedProps}
       />,
 

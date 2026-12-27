@@ -523,3 +523,34 @@ All endpoints require `Authorization: Bearer <jwt>` and enforce strict `user_id 
 - **Automated Backend Tests:** **54/54 passing** (`14.50s`), including 9 transactional PostgreSQL integration tests in `backend/tests/test_onboarding_dashboard.py` covering strict daily study-time budget caps, distinct career-goal/skill/availability plans, completed-task non-repetition on refresh, and deep-URL verification across the entire resource catalogue.
 - **Frontend Quality Gates:** ESLint **0 errors, 0 warnings**; `vite build` clean.
 - **Live Browser Verification (`1440×900`):** Verified existing-user 5-step onboarding (skipping Step 4), above-the-fold Today's Preparation Plan with real LeetCode/IndiaBix/GitHub URLs, `Done`/`Reschedule`/`Skip`/`Customize Plan` actions, existing DSA/skills preservation, `My Progress → Weekly Activity Charts`, `Settings → System Diagnostics`, and 6+2 student-only sidebar with **0 console errors and 0 HTTP 4xx/5xx errors**.
+
+
+---
+
+## PlacementPath 2.0 — Phase 4: Unified Preparation & Intelligent Progress Tracking
+
+### What Was Implemented
+1. **Curated 6-Track Curriculum & Problem Catalogue (`backend/app/data/preparation_curriculum.py`)**:
+   - **DSA (17 structured topics):** Programming Fundamentals → Arrays → Strings → Hashing → Sorting → Binary Search → Two Pointers → Sliding Window → Linked Lists → Stacks & Queues → Recursion → Backtracking → Trees & BST → Heaps & Priority Queues → Graphs → Greedy Algorithms → Dynamic Programming, with **55 curated problems** across LeetCode (49), HackerRank (3), and GeeksforGeeks (3), each with direct verified HTTPS problem URLs, platform problem ID, subtopic, difficulty, estimated solving time, prerequisites, and explicit `is_premium` flags.
+   - **Aptitude & Logical Reasoning (14 topics):** Number System, Simplification, Percentages, Ratio & Proportion, Averages, Profit & Loss, Simple & Compound Interest, Time & Work, Time/Speed/Distance, Probability, Permutations & Combinations, Data Interpretation, Logical Reasoning, Verbal Ability (topic-specific IndiaBix resources).
+   - **Development & Projects (8 paths):** Frontend, Backend, Full-Stack, Git & GitHub, Databases, REST APIs, Software Testing, Deployment + custom project milestones with optional repository URLs.
+   - **AI & Technical Skills (10 prerequisite-ordered paths):** AI Fundamentals → ML Fundamentals → Python for AI → Generative AI → LLMs → Prompt Engineering → AI APIs → Embeddings & Vector DBs → RAG → Applied AI Projects (Microsoft Learn, Google AI Docs, Pandas/NumPy/PostgreSQL Docs).
+   - **Core Computer Science (4 subjects):** OOP, DBMS, Operating Systems, Computer Networks.
+   - **Communication Skills (6 topics):** JAM Practice, Group Discussions, Self-Introduction, English Communication, Behavioural Questions (STAR), HR Interview Preparation + manual self-reflection session log (with explicit disclaimer that no automated speech evaluation is claimed).
+2. **Additive PostgreSQL Schema (`7b42c9e1a308`)**:
+   - Added `student_profiles.track_focus_topics` JSONB column (lets experienced students choose their starting level & topic without starting from zero).
+   - Created `coding_problem_attempts`, `topic_resource_progress`, `development_milestones`, and `communication_sessions` with strict `CHECK`/`UNIQUE` constraints and zero destructive changes.
+3. **Granular Coding Attempt, Spaced Repetition & Mastery Engine (`backend/app/services/preparation_service.py`, `backend/app/routers/preparation.py`)**:
+   - Preserves complete multi-attempt history per problem without ever double-counting unique solved problems (`unique_solved_incremented` strictly enforced).
+   - Spaced repetition rules: `solved_independently` (+7d → 14d → 30d → 60d), `solved_with_hints` (+3d), `solved_after_solution` (+1d), `needs_revision` (+2d), `attempted_unable` (+1d + prerequisite & easier related problem recommendation).
+   - Transparent multi-factor topic mastery classification (`Not started`, `Learning`, `Practising`, `Needs revision`, `Demonstrated proficiency`) combining concept completion (25%), independent solving (40%), difficulty coverage (20%), and revision health (15%).
+   - Bi-directional Dashboard ↔ My Preparation ↔ My Progress synchronization while preserving the strict daily time-budget cap.
+   - Structured Phase 5 AI Mentor context endpoint (`GET /preparation/mentor-context`), deterministic-ready with zero LLM dependency.
+4. **Unified Frontend (`PreparationHubPage.jsx`, `ProgressHubPage.jsx`)**:
+   - Clean 6-track learning studio (`Select Track → Select Topic → Learn Concept → Practise Problems → Record Attempt → Review Progress → Continue or Revise`) + redesigned `My Progress` (`Preparation Progress` default view separating manually logged vs. externally synchronised coding profiles).
+
+### Verification Results
+- **Database Migration:** `alembic upgrade head` → `7b42c9e1a308 (head)`.
+- **Automated Backend Tests:** **60/60 passing** (`18.24s`), including 6 new comprehensive Phase 4 integration test methods in `backend/tests/test_preparation_and_progress.py`.
+- **Frontend Quality Gates:** ESLint **0 errors, 0 warnings**; Vite production build clean.
+- **Live Browser Verification (`1440×900` + `390×844` mobile):** Verified all 6 tracks, DSA `Hashing` resource completion, external `LeetCode` launch without auto-solving, assisted attempt (`3d` revision) → independent reattempt (`7d` revision, zero double counting), Dashboard & My Progress sync, Development milestone, Communication practice session + disclaimer, logout/re-login persistence, and mobile responsiveness with **0 console errors and 0 HTTP 4xx/5xx errors**.

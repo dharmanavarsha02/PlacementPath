@@ -21,6 +21,12 @@ from .mock_interview import MockInterviewSession, MockInterviewAnswer
 from .job_opportunity import JobOpportunity, SavedOpportunity
 from .readiness_snapshot import ReadinessSnapshot
 from .student_profile import StudentProfile
+from .preparation import (
+    CodingProblemAttempt,
+    CommunicationSession,
+    DevelopmentMilestone,
+    TopicResourceProgress,
+)
 
 
 __all__ = [
@@ -52,4 +58,8 @@ __all__ = [
     "SavedOpportunity",
     "ReadinessSnapshot",
     "StudentProfile",
+    "CodingProblemAttempt",
+    "TopicResourceProgress",
+    "DevelopmentMilestone",
+    "CommunicationSession",
 ]

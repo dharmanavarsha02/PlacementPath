@@ -125,6 +125,14 @@ class StudentProfile(Base):
     )
     existing_prep_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 
+    # Phase 4: per-track starting topic / level preferences so experienced students never start from zero
+    track_focus_topics: Mapped[dict[str, Any]] = mapped_column(
+        JSONB,
+        nullable=False,
+        default=dict,
+        server_default=text("'{}'::jsonb"),
+    )
+
     # Onboarding lifecycle
     onboarding_completed: Mapped[bool] = mapped_column(
         Boolean,
