@@ -1,2148 +1,805 @@
+import { useEffect, useRef, useState } from 'react'
 import {
-  lazy,
-  Suspense,
-  useEffect,
-  useRef,
-  useState,
-} from 'react'
-
-import {
-  Activity,
-  ArrowDownRight,
-  ArrowUpRight,
-  BriefcaseBusiness,
+  ArrowRight,
+  CalendarClock,
   Check,
   CheckCircle2,
-  ChevronRight,
-  Code2,
-  FileText,
+  Clock,
+  ExternalLink,
   Flame,
-  Link2,
-  MoreHorizontal,
   Plus,
-  Search,
+  RefreshCw,
+  RotateCcw,
+  SkipForward,
+  SlidersHorizontal,
   Sparkles,
   Target,
-  Trash2,
-  TrendingUp,
-  Zap,
+  Undo2,
 } from 'lucide-react'
 
+import { Button, FormDialog, ProgressBar } from './components.jsx'
 import {
-  Button,
-  FormDialog,
-  PanelHeading,
-  ProgressBar,
-  StatCard,
-} from './components.jsx'
-
-import {
-  getLearningStreak,
-  getWeeklyActivity,
-  getDailyDsaProgress,
-  interviewQuestions,
-} from './data.js'
-
-import {
-  checkBackendHealth,
-  getRoadmapTasks,
-  getInterviewProgress,
-  getDailyTasks,
-  createDailyTask,
-  updateDailyTaskStatus,
-  deleteDailyTask,
+  createCustomDailyTask,
+  customizeDashboardPlan,
+  getDashboardToday,
+  performDailyTaskAction,
+  regenerateDashboardToday,
 } from './services/api.js'
+import './DashboardPage.css'
 
+const STUDY_TIME_OPTIONS = [30, 45, 60, 90, 120, 150, 180]
 
-const DsaChart = lazy(() =>
-  import('./charts.jsx').then((module) => ({
-    default: module.DsaChart,
-  }))
-)
-
-const StudyChart = lazy(() =>
-  import('./charts.jsx').then((module) => ({
-    default: module.StudyChart,
-  }))
-)
-
-
-// ==========================================
-// HELPER FUNCTIONS
-// ==========================================
-
-function getTodayDate() {
-
-  const now = new Date()
-
-  const year = now.getFullYear()
-
-  const month = String(
-    now.getMonth() + 1
-  ).padStart(2, '0')
-
-  const day = String(
-    now.getDate()
-  ).padStart(2, '0')
-
-  return `${year}-${month}-${day}`
-
+function getGreeting() {
+  const hour = new Date().getHours()
+  if (hour < 12) return 'Good morning'
+  if (hour < 17) return 'Good afternoon'
+  return 'Good evening'
 }
 
-
-const includesQuery = (item, query) =>
-  Object.values(item).some((value) =>
-    String(value ?? '')
-      .toLowerCase()
-      .includes(query.toLowerCase())
-  )
-
-
-// ==========================================
-// SEARCH COMPONENT
-// ==========================================
-
-function SearchBox({
-  value,
-  onChange,
-  placeholder = 'Search...',
-}) {
-
-  return (
-
-    <label className="table-search">
-
-      <Search size={16} />
-
-      <input
-        value={value}
-        onChange={(event) =>
-          onChange(event.target.value)
-        }
-        placeholder={placeholder}
-      />
-
-      <span>/</span>
-
-    </label>
-
-  )
-
+function formatReadableDate(isoDate) {
+  if (!isoDate) return ''
+  const parsed = new Date(`${isoDate}T12:00:00`)
+  if (Number.isNaN(parsed.getTime())) return isoDate
+  return parsed.toLocaleDateString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  })
 }
-
-
-// ==========================================
-// DASHBOARD PAGE
-// ==========================================
 
 export function DashboardPage({
-  data,
-  recordActivity,
+  token,
   notify,
   search = '',
   onNavigate,
-  token,
+  onOpenOnboarding,
+  refreshActivities,
+  refreshDsaProblems,
+  dashboardRefresh = 0,
 }) {
-
-  const [dialogOpen, setDialogOpen] =
-    useState(false)
-
-  const [taskSearch, setTaskSearch] =
-    useState('')
-
-  const [activityPeriod, setActivityPeriod] =
-    useState('current')
-
-  const [showAllActivity, setShowAllActivity] =
-    useState(false)
-
-
-  // ==========================================
-  // DAILY TASK DATABASE STATE
-  // ==========================================
-
-  const [tasks, setTasks] =
-    useState([])
-
-  const [tasksLoading, setTasksLoading] =
-    useState(true)
-
-  const [tasksError, setTasksError] =
-    useState('')
-
-  const [tasksRetry, setTasksRetry] =
-    useState(0)
-
-  const [taskBusy, setTaskBusy] =
-    useState(false)
-
-  const [showAllTasks, setShowAllTasks] =
-    useState(false)
-
-  const [today, setToday] =
-    useState(getTodayDate)
-
-  const taskBusyRef = useRef(false)
-
-
-  // ==========================================
-  // BACKEND CONNECTION STATE
-  // ==========================================
-
-  const [backendStatus, setBackendStatus] =
-    useState({
-      state: 'checking',
-      message: '',
-    })
-
-  const [healthCheckAttempt, setHealthCheckAttempt] =
-    useState(0)
-
-
-  // ==========================================
-  // ROADMAP AND INTERVIEW DATABASE STATE
-  // ==========================================
-
-  const [roadmapTasks, setRoadmapTasks] =
-    useState([])
-
-  const [interviewProgress, setInterviewProgress] =
-    useState([])
-
-  const [progressLoading, setProgressLoading] =
-    useState(true)
-
-  const [progressError, setProgressError] =
-    useState('')
-
-  const [progressRetry, setProgressRetry] =
-    useState(0)
-
-
-  // ==========================================
-  // STUDENT DATA
-  // ==========================================
-
-  const problems = data.problems || []
-
-  const skills = data.skills || []
-
-  const applications = data.applications || []
-
-  const activityLog = data.activityLog || []
-
-
-  // ==========================================
-  // DSA STATISTICS
-  // ==========================================
-
-  const solved = problems.filter(
-    (problem) => problem.status === 'Solved'
-  ).length
-
-  const dailyProgress = getDailyDsaProgress(
-    activityLog,
-    data.preferences?.dailyDsaGoal ??
-    data.preferences?.daily_dsa_goal ??
-    2
-  )
-
-
-  // ==========================================
-  // DAILY TASK STATISTICS
-  // ==========================================
-
-  const todaysTasks = tasks.filter(
-    (task) => task.due_date === today
-  )
-
-  const doneTasks = todaysTasks.filter(
-    (task) => task.completed
-  ).length
-
-  const taskProgress = todaysTasks.length
-    ? Math.round(
-        doneTasks / todaysTasks.length * 100
-      )
-    : 0
-
-
-  // ==========================================
-  // ROADMAP STATISTICS
-  // ==========================================
-
-  const completedMilestones = roadmapTasks.filter(
-    (task) => task.completed
-  ).length
-
-  const roadmapProgress = roadmapTasks.length
-    ? Math.round(
-        completedMilestones /
-        roadmapTasks.length * 100
-      )
-    : 0
-
-
-  // ==========================================
-  // MOCK INTERVIEW STATISTICS
-  // ==========================================
-
-  const allQuestions =
-    Object.values(interviewQuestions).flat()
-
-  const completedQuestionIds = new Set(
-    interviewProgress.map(
-      (item) => String(item.question_id)
-    )
-  )
-
-  const completedInterviews = allQuestions.filter(
-    (question) =>
-      completedQuestionIds.has(String(question.id))
-  ).length
-
-  const interviewPercentage = allQuestions.length
-    ? Math.round(
-        completedInterviews /
-        allQuestions.length * 100
-      )
-    : 0
-
-
-  // ==========================================
-  // WEEKLY ACTIVITY
-  // ==========================================
-
-  const currentWeekActivity =
-    getWeeklyActivity(activityLog)
-
-  const previousWeekActivity =
-    getWeeklyActivity(activityLog, 7)
-
-  const activity =
-    activityPeriod === 'current'
-      ? currentWeekActivity
-      : previousWeekActivity
-
-  const sessionsThisPeriod = activity.reduce(
-    (total, day) => total + day.sessions,
-    0
-  )
-
-  const solvedThisWeek =
-    currentWeekActivity.reduce(
-      (total, day) => total + day.problems,
-      0
-    )
-
-  const solvedPreviousWeek =
-    previousWeekActivity.reduce(
-      (total, day) => total + day.problems,
-      0
-    )
-
-  const solvedDelta =
-    solvedThisWeek - solvedPreviousWeek
-
-
-  // ==========================================
-  // APPLICATION STATISTICS
-  // ==========================================
-
-  const activeApplications = applications.filter(
-    (application) =>
-      ['Applied', 'Assessment', 'Interview']
-        .includes(application.status)
-  ).length
-
-
-  // ==========================================
-  // LEARNING STREAK
-  // ==========================================
-
-  const streak = getLearningStreak(activityLog)
-
-
-  // ==========================================
-  // TASK SEARCH
-  // ==========================================
-
-  const filteredTasks = todaysTasks.filter(
-    (task) =>
-      includesQuery(
-        task,
-        taskSearch || search
-      )
-  )
-
-  const visibleTasks = showAllTasks
-    ? filteredTasks
-    : filteredTasks.slice(0, 5)
-
-
-  // ==========================================
-  // RECENT ACTIVITY
-  // ==========================================
-
-  const recent = [...activityLog]
-
-    .sort(
-      (left, right) =>
-        new Date(right.timestamp) -
-        new Date(left.timestamp)
-    )
-
-    .slice(
-      0,
-      showAllActivity ? 20 : 4
-    )
-
-
-  const activityLabels = {
-
-    'problem-solved': {
-      icon: Code2,
-      detail: 'DSA practice',
-      color: 'purple',
-    },
-
-    'task-completed': {
-      icon: CheckCircle2,
-      detail: 'Preparation task',
-      color: 'green',
-    },
-
-    'skill-updated': {
-      icon: Zap,
-      detail: 'Skill progress',
-      color: 'blue',
-    },
-
-    'milestone-completed': {
-      icon: Target,
-      detail: 'Roadmap milestone',
-      color: 'purple',
-    },
-
-    'interview-question-completed': {
-      icon: BriefcaseBusiness,
-      detail: 'Mock interview',
-      color: 'green',
-    },
-
-    'application-submitted': {
-      icon: BriefcaseBusiness,
-      detail: 'Application submitted',
-      color: 'blue',
-    },
-
-    'application-updated': {
-      icon: BriefcaseBusiness,
-      detail: 'Application status',
-      color: 'blue',
-    },
-
-    'portfolio-updated': {
-      icon: FileText,
-      detail: 'Portfolio update',
-      color: 'purple',
-    },
-
-    'coding-profile-synced': {
-      icon: Link2,
-      detail: 'Coding profile',
-      color: 'purple',
-    },
-
-    'dsa-revision-completed': {
-      icon: CheckCircle2,
-      detail: 'Spaced repetition review',
-      color: 'green',
-    },
-
-    'ai-plan-applied': {
-      icon: Sparkles,
-      detail: 'AI Assistant plan',
-      color: 'purple',
-    },
-
-    'resume-analyzed': {
-      icon: FileText,
-      detail: 'Resume Analyzer',
-      color: 'blue',
-    },
-
-    'mock-interview-completed': {
-      icon: BriefcaseBusiness,
-      detail: 'AI Mock Interview',
-      color: 'green',
-    },
-
-    'job-imported': {
-      icon: BriefcaseBusiness,
-      detail: 'Opportunity imported',
-      color: 'purple',
-    },
-
-    'job-tracked': {
-      icon: BriefcaseBusiness,
-      detail: 'Opportunity tracked',
-      color: 'green',
-    },
-
-    'readiness-snapshot': {
-      icon: TrendingUp,
-      detail: 'Readiness snapshot',
-      color: 'purple',
-    },
-
-  }
-
-
-  // ==========================================
-  // CHECK BACKEND HEALTH
-  // ==========================================
+  const [command, setCommand] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [reloadTick, setReloadTick] = useState(0)
+
+  const [busyTaskId, setBusyTaskId] = useState(null)
+  const [regenerating, setRegenerating] = useState(false)
+  const [showCustomize, setShowCustomize] = useState(false)
+  const [savingCustomize, setSavingCustomize] = useState(false)
+  const [addDialogOpen, setAddDialogOpen] = useState(false)
+
+  const [customMinutes, setCustomMinutes] = useState(90)
+  const [customTracks, setCustomTracks] = useState([])
+
+  const actionBusyRef = useRef(false)
 
   useEffect(() => {
-
     let active = true
-
-    checkBackendHealth()
-
-      .then((health) => {
-
-        if (active) {
-
-          setBackendStatus({
-            state: 'connected',
-            message: health.message || '',
-          })
-
-        }
-
-      })
-
-      .catch((error) => {
-
-        if (active) {
-
-          setBackendStatus({
-            state: 'error',
-            message: error.message,
-          })
-
-        }
-
-      })
-
-    return () => {
-
-      active = false
-
-    }
-
-  }, [healthCheckAttempt])
-
-
-  // ==========================================
-  // UPDATE TODAY'S DATE AUTOMATICALLY
-  // ==========================================
-
-  useEffect(() => {
-
-    function refreshDate() {
-
-      setToday(getTodayDate())
-
-    }
-
-    const timer = window.setInterval(
-      refreshDate,
-      30000
-    )
-
-    window.addEventListener(
-      'focus',
-      refreshDate
-    )
-
-    return () => {
-
-      window.clearInterval(timer)
-
-      window.removeEventListener(
-        'focus',
-        refreshDate
-      )
-
-    }
-
-  }, [])
-
-
-  // ==========================================
-  // LOAD DAILY TASKS FROM DATABASE
-  // ==========================================
-
-  useEffect(() => {
-
-    let active = true
-
-    async function loadTasks() {
-
-      setTasksLoading(true)
-      setTasksError('')
-
+    async function loadToday() {
+      setLoading(true)
+      setError('')
       try {
-
-        const result = await getDailyTasks(
-          token,
-          today
-        )
-
-        if (!Array.isArray(result)) {
-
-          throw new Error(
-            'Unexpected daily tasks response.'
-          )
-
-        }
-
+        const result = await getDashboardToday(token)
+        if (!active) return
+        setCommand(result)
+        setCustomMinutes(result.daily_study_minutes || 90)
+        setCustomTracks(result.enabled_tracks || [])
+      } catch (err) {
         if (active) {
-
-          setTasks(result)
-
+          setError(err.message || 'Unable to load today’s preparation plan.')
         }
-
-      } catch (error) {
-
-        if (active) {
-
-          setTasksError(
-            error.message ||
-            'Unable to load daily tasks.'
-          )
-
-        }
-
       } finally {
-
-        if (active) {
-
-          setTasksLoading(false)
-
-        }
-
+        if (active) setLoading(false)
       }
-
     }
-
-    loadTasks()
-
+    loadToday()
     return () => {
-
       active = false
-
     }
+  }, [token, reloadTick, dashboardRefresh])
 
-  }, [token, today, tasksRetry])
-
-
-  // ==========================================
-  // LOAD ROADMAP AND INTERVIEW PROGRESS
-  // ==========================================
-
-  useEffect(() => {
-
-    let active = true
-
-    async function loadProgress() {
-
-      setProgressLoading(true)
-      setProgressError('')
-
-      try {
-
-        const [
-          roadmapResult,
-          interviewResult,
-        ] = await Promise.all([
-
-          getRoadmapTasks(token),
-
-          getInterviewProgress(token),
-
-        ])
-
-        if (
-          !Array.isArray(roadmapResult) ||
-          !Array.isArray(interviewResult)
-        ) {
-
-          throw new Error(
-            'Unexpected progress response.'
-          )
-
-        }
-
-        if (active) {
-
-          setRoadmapTasks(roadmapResult)
-
-          setInterviewProgress(interviewResult)
-
-        }
-
-      } catch (error) {
-
-        if (active) {
-
-          setProgressError(
-            error.message ||
-            'Unable to load preparation progress.'
-          )
-
-        }
-
-      } finally {
-
-        if (active) {
-
-          setProgressLoading(false)
-
-        }
-
-      }
-
-    }
-
-    loadProgress()
-
-    return () => {
-
-      active = false
-
-    }
-
-  }, [token, progressRetry])
-
-
-  // ==========================================
-  // FORMAT ACTIVITY DATE
-  // ==========================================
-
-  function activityDate(entry) {
-
-    const date = new Date(
-      `${entry.date}T12:00:00`
-    )
-
-    const daysAgo = Math.round(
-
-      (
-        new Date().setHours(12, 0, 0, 0) -
-        date.getTime()
-      ) / 86400000
-
-    )
-
-    if (daysAgo <= 0) return 'Today'
-
-    if (daysAgo === 1) return 'Yesterday'
-
-    return date.toLocaleDateString(
-      'en-US',
-      {
-        month: 'short',
-        day: 'numeric',
-      }
-    )
-
-  }
-
-
-  // ==========================================
-  // DAILY TASK REQUEST HANDLER
-  // ==========================================
-
-  async function runTaskAction(action) {
-
-    if (
-      taskBusyRef.current ||
-      tasksLoading ||
-      tasksError
-    ) {
-
-      return
-
-    }
-
-    taskBusyRef.current = true
-
-    setTaskBusy(true)
-
+  async function refreshCommandCentre() {
     try {
-
-      await action()
-
-    } catch (error) {
-
-      notify(
-        error.message ||
-        'Unable to complete task operation.',
-        'error'
-      )
-
-    } finally {
-
-      taskBusyRef.current = false
-
-      setTaskBusy(false)
-
-      setTasksRetry(
-        (attempt) => attempt + 1
-      )
-
+      const updated = await getDashboardToday(token)
+      setCommand(updated)
+      setCustomMinutes(updated.daily_study_minutes || 90)
+      setCustomTracks(updated.enabled_tracks || [])
+    } catch (err) {
+      notify?.(err.message || 'Unable to refresh daily plan.', 'error')
     }
-
   }
 
-
-  // ==========================================
-  // CREATE DAILY TASK
-  // ==========================================
-
-  async function addTask(values) {
-
-    const title = values.title?.trim()
-
-    if (!title) {
-
-      notify(
-        'Enter a task name.',
-        'error'
-      )
-
-      return
-
-    }
-
-    if (title.length > 255) {
-
-      notify(
-        'Task name must not exceed 255 characters.',
-        'error'
-      )
-
-      return
-
-    }
-
-    await runTaskAction(async () => {
-
-      const dueDate = getTodayDate()
-
-      const createdTask = await createDailyTask(
-        token,
-        {
-          title,
-          due_date: dueDate,
+  async function handleTaskAction(task, action) {
+    if (actionBusyRef.current) return
+    actionBusyRef.current = true
+    setBusyTaskId(task.id)
+    try {
+      await performDailyTaskAction(token, task.id, action)
+      await refreshCommandCentre()
+      if (action === 'complete') {
+        notify?.(`Completed "${task.title}". Progress updated.`)
+        refreshActivities?.()
+        if (task.source_problem_id) {
+          refreshDsaProblems?.()
         }
-      )
-
-      setToday(dueDate)
-
-      setTasks((items) => [
-
-        createdTask,
-
-        ...items.filter(
-          (item) => item.id !== createdTask.id
-        ),
-
-      ])
-
-      setDialogOpen(false)
-
-      notify("Task added to today's plan.")
-
-    })
-
-  }
-
-
-  // ==========================================
-  // COMPLETE OR UNCOMPLETE DAILY TASK
-  // ==========================================
-
-  async function toggleTask(id) {
-
-    const task = todaysTasks.find(
-      (item) => item.id === id
-    )
-
-    if (!task) return
-
-    const completed = !task.completed
-
-    await runTaskAction(async () => {
-
-      const updatedTask =
-        await updateDailyTaskStatus(
-          token,
-          id,
-          completed
-        )
-
-      setTasks((items) =>
-
-        items.map((item) =>
-
-          item.id === id
-
-            ? updatedTask
-
-            : item
-
-        )
-
-      )
-
-      if (updatedTask.completed) {
-
-        recordActivity(
-          'task-completed',
-          `Completed ${updatedTask.title}`
-        )
-
-        notify('Task completed.')
-
-      } else {
-
-        notify('Task marked as incomplete.')
-
+      } else if (action === 'undo') {
+        notify?.(`Restored "${task.title}" to pending.`)
+      } else if (action === 'reschedule') {
+        notify?.(`Rescheduled "${task.title}" to tomorrow.`)
+      } else if (action === 'skip') {
+        notify?.(`Skipped "${task.title}" for today.`)
       }
-
-    })
-
+    } catch (err) {
+      notify?.(err.message || 'Unable to update task.', 'error')
+    } finally {
+      actionBusyRef.current = false
+      setBusyTaskId(null)
+    }
   }
 
-
-  // ==========================================
-  // DELETE DAILY TASK
-  // ==========================================
-
-  async function deleteTask(id) {
-
-    if (
-      taskBusyRef.current ||
-      tasksLoading ||
-      tasksError
-    ) {
-
-      return
-
+  async function handleRegenerate() {
+    if (regenerating) return
+    setRegenerating(true)
+    try {
+      const updated = await regenerateDashboardToday(token)
+      setCommand(updated)
+      notify?.('Today’s preparation plan refreshed.')
+    } catch (err) {
+      notify?.(err.message || 'Unable to regenerate daily plan.', 'error')
+    } finally {
+      setRegenerating(false)
     }
-
-    if (!window.confirm('Delete this task?')) {
-
-      return
-
-    }
-
-    await runTaskAction(async () => {
-
-      await deleteDailyTask(
-        token,
-        id
-      )
-
-      setTasks((items) =>
-
-        items.filter(
-          (task) => task.id !== id
-        )
-
-      )
-
-      notify('Task deleted.')
-
-    })
-
   }
 
+  async function handleSaveCustomize(event) {
+    event.preventDefault()
+    if (customTracks.length === 0) {
+      notify?.('Select at least one learning track.', 'error')
+      return
+    }
+    setSavingCustomize(true)
+    try {
+      const updated = await customizeDashboardPlan(token, {
+        daily_study_minutes: Number(customMinutes),
+        enabled_tracks: customTracks,
+        regenerate_today: true,
+      })
+      setCommand(updated)
+      setShowCustomize(false)
+      notify?.('Daily study time and learning tracks updated.')
+    } catch (err) {
+      notify?.(err.message || 'Unable to save plan preferences.', 'error')
+    } finally {
+      setSavingCustomize(false)
+    }
+  }
 
-  // ==========================================
-  // RETRY BACKEND CONNECTION
-  // ==========================================
+  async function handleCreateCustomTask(values) {
+    try {
+      const payload = {
+        title: values.title.trim(),
+        category: values.category || 'Personal',
+        track_slug: 'personal',
+        topic: values.topic?.trim() || null,
+        estimated_minutes: Number(values.estimated_minutes) || 30,
+        platform: values.platform?.trim() || 'Personal Task',
+        resource_url: values.link?.trim() || null,
+      }
+      await createCustomDailyTask(token, payload)
+      setAddDialogOpen(false)
+      await refreshCommandCentre()
+      notify?.('Custom preparation task added to today’s plan.')
+    } catch (err) {
+      notify?.(err.message || 'Unable to add task.', 'error')
+    }
+  }
 
-  function retryBackendCheck() {
-
-    setBackendStatus({
-      state: 'checking',
-      message: '',
+  function toggleCustomTrack(slug) {
+    setCustomTracks((prev) => {
+      if (prev.includes(slug)) {
+        return prev.length > 1 ? prev.filter((item) => item !== slug) : prev
+      }
+      return [...prev, slug]
     })
+  }
 
-    setHealthCheckAttempt(
-      (attempt) => attempt + 1
+  if (loading && !command) {
+    return (
+      <div className="cmd-shell">
+        <section className="panel cmd-state-panel">
+          <p>Building your daily preparation command centre...</p>
+        </section>
+      </div>
     )
-
   }
 
+  if (error && !command) {
+    return (
+      <div className="cmd-shell">
+        <section className="panel cmd-state-panel">
+          <p className="cmd-error-text">{error}</p>
+          <Button type="button" onClick={() => setReloadTick((n) => n + 1)}>
+            Retry
+          </Button>
+        </section>
+      </div>
+    )
+  }
 
-  // ==========================================
-  // DASHBOARD INTERFACE
-  // ==========================================
+  const firstName = (command.student_name || 'Student').trim().split(/\s+/)[0]
+  const query = search.trim().toLowerCase()
+  const filteredTasks = (command.tasks || []).filter((task) => {
+    if (!query) return true
+    return [task.title, task.category, task.topic, task.platform]
+      .filter(Boolean)
+      .some((val) => String(val).toLowerCase().includes(query))
+  })
+
+  const activeTasks = filteredTasks.filter((t) => t.status !== 'skipped')
+  const skippedTasks = filteredTasks.filter((t) => t.status === 'skipped')
+  const focus = command.current_focus
+  const weekly = command.weekly_summary
+  const advice = command.mentor_advice
 
   return (
-
-    <>
-
-      {/* WELCOME BANNER */}
-
-      <section className="welcome-banner">
-
-        <div className="welcome-copy">
-
-          <div className="welcome-kicker">
-
-            <span className="live-dot" />
-
-            YOUR PLACEMENT JOURNEY
-
-          </div>
-
+    <div className="cmd-shell">
+      {/* 1. COMPACT GREETING & GOAL STRIP */}
+      <header className="cmd-header-strip">
+        <div className="cmd-header-left">
           <h1>
-
-            Welcome back,{' '}
-
-            {data.profile.name?.split(' ')[0] ||
-              'Student'}{' '}
-
-            <span>✦</span>
-
+            {getGreeting()}, {firstName}
           </h1>
-
-          <p>
-
-            Track your preparation and stay placement-ready.
-
-          </p>
-
-          <div className="target-role">
-
-            <Target size={15} />
-
-            <span>Target role</span>
-
-            <strong>
-
-              {data.profile.targetRole ||
-                'Not selected'}
-
-            </strong>
-
-            <button
-              onClick={() => onNavigate('Settings')}
-            >
-
-              Edit
-
-            </button>
-
-          </div>
-
-
-          <div
-
-            className={
-              `backend-connection backend-connection-${backendStatus.state}`
-            }
-
-            role="status"
-
-            aria-live="polite"
-
-          >
-
-            <span className="backend-connection-indicator">
-
-              <span className="backend-connection-dot" />
-
-              {
-
-                backendStatus.state === 'checking'
-
-                  ? 'Checking backend...'
-
-                  : backendStatus.state === 'connected'
-
-                    ? 'Backend connected'
-
-                    : 'Backend unavailable'
-
-              }
-
+          <div className="cmd-meta-pills">
+            <span className="cmd-pill cmd-pill-role">
+              <Target size={12} />
+              {command.target_role || 'Target role not set'}
             </span>
-
-
-            {backendStatus.state === 'error' && (
-
-              <span
-                className="backend-connection-error"
-                title={backendStatus.message}
-              >
-
-                {backendStatus.message}
-
+            {command.days_until_placement !== null && command.days_until_placement !== undefined ? (
+              <span className="cmd-pill">
+                <CalendarClock size={12} />
+                {command.days_until_placement > 0
+                  ? `${command.days_until_placement} days to placement`
+                  : 'Placement season active'}
               </span>
-
-            )}
-
-
-            <button
-
-              type="button"
-
-              className="backend-connection-retry"
-
-              onClick={retryBackendCheck}
-
-              disabled={
-                backendStatus.state === 'checking'
-              }
-
-            >
-
-              {
-
-                backendStatus.state === 'checking'
-
-                  ? 'Checking'
-
-                  : 'Check again'
-
-              }
-
-            </button>
-
-          </div>
-
-        </div>
-
-
-        <div
-          className="welcome-art"
-          aria-hidden="true"
-        >
-
-          <div className="orbit orbit-one" />
-
-          <div className="orbit orbit-two" />
-
-          <div className="welcome-spark">
-
-            <Sparkles size={31} />
-
-          </div>
-
-          <div className="art-chip chip-one">
-
-            <Check size={14} />
-
-            Keep going
-
-          </div>
-
-          <div className="art-chip chip-two">
-
-            <TrendingUp size={14} />
-
-            On track
-
-          </div>
-
-        </div>
-
-      </section>
-
-
-      {/* MAIN STATISTICS */}
-
-      <div className="stats-grid">
-
-        <StatCard
-
-          icon={Code2}
-
-          label="DSA problems solved"
-
-          value={solved}
-
-          meta={
-            `${dailyProgress.solved}/${dailyProgress.goal} logged today`
-          }
-
-          accent="purple"
-
-        />
-
-
-        <StatCard
-
-          icon={Flame}
-
-          label="Current streak"
-
-          value={
-            `${streak} ${streak === 1 ? 'day' : 'days'}`
-          }
-
-          meta="Based on learning activity"
-
-          accent="orange"
-
-        />
-
-
-        <StatCard
-
-          icon={Zap}
-
-          label="Skills in progress"
-
-          value={
-            skills.filter(
-              (skill) => skill.status === 'Learning'
-            ).length
-          }
-
-          meta={
-            `${skills.filter(
-              (skill) => skill.status === 'Completed'
-            ).length} completed`
-          }
-
-          accent="blue"
-
-        />
-
-
-        <StatCard
-
-          icon={BriefcaseBusiness}
-
-          label="Applications submitted"
-
-          value={applications.length}
-
-          meta={`${activeApplications} active`}
-
-          accent="green"
-
-        />
-
-      </div>
-
-
-      <div className="dashboard-grid">
-
-
-        {/* DSA PROGRESS CHART */}
-
-        <section className="panel chart-panel">
-
-          <PanelHeading
-
-            title="DSA progress"
-
-            subtitle="Your logged solutions over the last 7 days"
-
-            action={
-
-              <button
-
-                className="text-button"
-
-                onClick={() =>
-                  onNavigate('DSA Tracker')
-                }
-
-              >
-
-                View tracker
-
-                <ArrowUpRight size={14} />
-
-              </button>
-
-            }
-
-          />
-
-
-          <div className="chart-summary">
-
-            <strong>{solved}</strong>
-
-            <span>problems solved</span>
-
-            <span className="chart-trend">
-
-              {
-
-                solvedDelta < 0
-
-                  ? <ArrowDownRight size={14} />
-
-                  : <ArrowUpRight size={14} />
-
-              }
-
-              {solvedDelta > 0 ? '+' : ''}
-
-              {solvedDelta}
-
-            </span>
-
-            <small>vs. previous week</small>
-
-          </div>
-
-
-          <div className="chart-area">
-
-            <Suspense
-              fallback={
-                <div className="chart-loading" />
-              }
-            >
-
-              <DsaChart data={currentWeekActivity} />
-
-            </Suspense>
-
-          </div>
-
-        </section>
-
-
-        {/* STUDY ACTIVITY CHART */}
-
-        <section className="panel activity-panel">
-
-          <PanelHeading
-
-            title="Study activity"
-
-            subtitle="Learning activities logged each day"
-
-            action={
-
-              <button
-
-                className="period-button"
-
-                onClick={() =>
-
-                  setActivityPeriod((period) =>
-
-                    period === 'current'
-
-                      ? 'previous'
-
-                      : 'current'
-
-                  )
-
-                }
-
-              >
-
-                {
-
-                  activityPeriod === 'current'
-
-                    ? 'This week'
-
-                    : 'Last week'
-
-                }
-
-                <ChevronRight size={14} />
-
-              </button>
-
-            }
-
-          />
-
-
-          <div className="hours-total">
-
-            <strong>{sessionsThisPeriod}</strong>
-
-            <span>activities</span>
-
-            <div>
-
-              <span className="positive">
-
-                {
-
-                  activityPeriod === 'current'
-
-                    ? 'This week'
-
-                    : 'Last week'
-
-                }
-
-              </span>
-
-              <small> logged</small>
-
-            </div>
-
-          </div>
-
-
-          <div className="chart-area bar-chart">
-
-            <Suspense
-              fallback={
-                <div className="chart-loading" />
-              }
-            >
-
-              <StudyChart data={activity} />
-
-            </Suspense>
-
-          </div>
-
-        </section>
-
-
-        {/* TECHNICAL SKILLS */}
-
-        <section className="panel skills-panel">
-
-          <PanelHeading
-
-            title="Technical skills"
-
-            subtitle="Your current proficiency"
-
-            action={
-
-              <button
-
-                className="text-button"
-
-                onClick={() =>
-                  onNavigate('Skills')
-                }
-
-              >
-
-                All skills
-
-                <ArrowUpRight size={14} />
-
-              </button>
-
-            }
-
-          />
-
-
-          <div className="skill-progress-list">
-
-            {skills.slice(0, 5).map(
-              (skill, index) => (
-
-                <div
-                  className="skill-progress-row"
-                  key={skill.id}
-                >
-
-                  <div
-                    className={`skill-mini-icon mini-${index % 4}`}
-                  >
-
-                    {skill.name?.slice(0, 1)}
-
-                  </div>
-
-                  <span>{skill.name}</span>
-
-                  <ProgressBar
-
-                    value={skill.level}
-
-                    color={
-                      index === 1
-                        ? 'blue'
-                        : 'purple'
-                    }
-
-                    size="small"
-
-                  />
-
-                  <strong>{skill.level}%</strong>
-
-                </div>
-
-              )
-            )}
-
-
-            {skills.length === 0 && (
-
-              <p className="inline-empty">
-
-                No skills added yet.
-
-              </p>
-
-            )}
-
-          </div>
-
-        </section>
-
-
-        {/* TODAY'S TASKS */}
-
-        <section className="panel tasks-panel">
-
-          <PanelHeading
-
-            title="Today's tasks"
-
-            subtitle={
-
-              tasksLoading
-
-                ? 'Loading your tasks...'
-
-                : tasksError
-
-                  ? 'Unable to load tasks'
-
-                  : `${doneTasks} of ${todaysTasks.length} tasks completed`
-
-            }
-
-            action={
-
-              <Button
-
-                variant="small"
-
-                icon={Plus}
-
-                disabled={
-                  taskBusy ||
-                  tasksLoading ||
-                  Boolean(tasksError)
-                }
-
-                onClick={() => {
-
-                  if (
-                    !taskBusyRef.current &&
-                    !tasksLoading &&
-                    !tasksError
-                  ) {
-
-                    setDialogOpen(true)
-
-                  }
-
-                }}
-
-              >
-
-                Add task
-
-              </Button>
-
-            }
-
-          />
-
-
-          {tasksLoading ? (
-
-            <p className="inline-empty">
-
-              Loading today's tasks...
-
-            </p>
-
-          ) : tasksError ? (
-
-            <div>
-
-              <p className="inline-empty">
-
-                {tasksError}
-
-              </p>
-
-              <button
-
-                className="text-button"
-
-                onClick={() =>
-
-                  setTasksRetry(
-                    (attempt) => attempt + 1
-                  )
-
-                }
-
-              >
-
-                Try again
-
-              </button>
-
-            </div>
-
-          ) : (
-
-            <>
-
-              <div className="task-completion">
-
-                <ProgressBar value={taskProgress} />
-
-                <span>{taskProgress}%</span>
-
-              </div>
-
-
-              {todaysTasks.length > 4 && (
-
-                <SearchBox
-
-                  value={taskSearch}
-
-                  onChange={setTaskSearch}
-
-                  placeholder="Find a task..."
-
-                />
-
-              )}
-
-
-              <div className="task-list">
-
-                {visibleTasks.map((task) => (
-
-                  <div
-
-                    className={
-                      `task-row ${task.completed ? 'task-done' : ''}`
-                    }
-
-                    key={task.id}
-
-                  >
-
-                    <button
-
-                      className="task-check"
-
-                      aria-label={
-                        task.completed
-                          ? 'Mark task incomplete'
-                          : 'Complete task'
-                      }
-
-                      aria-pressed={task.completed}
-
-                      disabled={taskBusy}
-
-                      onClick={() =>
-                        toggleTask(task.id)
-                      }
-
-                    >
-
-                      {task.completed && (
-                        <Check size={12} />
-                      )}
-
-                    </button>
-
-                    <span>{task.title}</span>
-
-                    <small>Today</small>
-
-                    <button
-
-                      className="task-delete"
-
-                      aria-label="Delete task"
-
-                      disabled={taskBusy}
-
-                      onClick={() =>
-                        deleteTask(task.id)
-                      }
-
-                    >
-
-                      <Trash2 size={14} />
-
-                    </button>
-
-                  </div>
-
-                ))}
-
-
-                {filteredTasks.length === 0 && (
-
-                  <p className="inline-empty">
-
-                    {
-
-                      todaysTasks.length === 0
-
-                        ? 'Add your first preparation task.'
-
-                        : 'No tasks match your search.'
-
-                    }
-
-                  </p>
-
-                )}
-
-              </div>
-
-
-              {filteredTasks.length > 5 && (
-
-                <button
-
-                  className="text-button"
-
-                  onClick={() =>
-                    setShowAllTasks(
-                      (current) => !current
-                    )
-                  }
-
-                >
-
-                  {
-
-                    showAllTasks
-
-                      ? 'Show less'
-
-                      : `View all ${filteredTasks.length} tasks`
-
-                  }
-
-                </button>
-
-              )}
-
-            </>
-
-          )}
-
-        </section>
-
-
-        {/* PREPARATION PROGRESS */}
-
-        <section className="panel skills-panel">
-
-          <PanelHeading
-
-            title="Preparation progress"
-
-            subtitle="Your placement readiness activities"
-
-          />
-
-
-          <div className="skill-progress-list">
-
-
-            {/* DAILY DSA GOAL */}
-
-            <div className="skill-progress-row">
-
-              <div className="skill-mini-icon mini-0">
-
-                <Code2 size={16} />
-
-              </div>
-
-              <span>Daily DSA goal</span>
-
-              <ProgressBar
-
-                value={dailyProgress.progress}
-
-                color="purple"
-
-                size="small"
-
-              />
-
-              <strong>
-
-                {dailyProgress.solved}/{dailyProgress.goal}
-
-              </strong>
-
-            </div>
-
-
-            {progressLoading ? (
-
-              <p className="inline-empty">
-
-                Loading preparation progress...
-
-              </p>
-
-            ) : progressError ? (
-
-              <div>
-
-                <p className="inline-empty">
-
-                  {progressError}
-
-                </p>
-
-                <button
-
-                  className="text-button"
-
-                  onClick={() =>
-                    setProgressRetry(
-                      (attempt) => attempt + 1
-                    )
-                  }
-
-                >
-
-                  Try again
-
-                </button>
-
-              </div>
-
             ) : (
-
-              <>
-
-                {/* ROADMAP PROGRESS */}
-
-                <div className="skill-progress-row">
-
-                  <div className="skill-mini-icon mini-1">
-
-                    <Target size={16} />
-
-                  </div>
-
-                  <span>Learning roadmap</span>
-
-                  <ProgressBar
-
-                    value={roadmapProgress}
-
-                    color="blue"
-
-                    size="small"
-
-                  />
-
-                  <strong>
-
-                    {roadmapProgress}%
-
-                  </strong>
-
-                </div>
-
-
-                {/* MOCK INTERVIEW PROGRESS */}
-
-                <div className="skill-progress-row">
-
-                  <div className="skill-mini-icon mini-2">
-
-                    <BriefcaseBusiness size={16} />
-
-                  </div>
-
-                  <span>Mock interviews</span>
-
-                  <ProgressBar
-
-                    value={interviewPercentage}
-
-                    color="purple"
-
-                    size="small"
-
-                  />
-
-                  <strong>
-
-                    {completedInterviews}/{allQuestions.length}
-
-                  </strong>
-
-                </div>
-
-              </>
-
-            )}
-
-          </div>
-
-        </section>
-
-
-        {/* RECENT ACTIVITY */}
-
-        <section className="panel recent-panel">
-
-          <PanelHeading
-
-            title="Recent activity"
-
-            subtitle="A little progress adds up"
-
-            action={
-
               <button
-
-                className="icon-button subtle-icon"
-
-                aria-label={
-                  showAllActivity
-                    ? 'Show less activity'
-                    : 'Show more activity'
-                }
-
-                aria-expanded={showAllActivity}
-
-                onClick={() =>
-
-                  setShowAllActivity(
-                    (visible) => !visible
-                  )
-
-                }
-
+                type="button"
+                className="cmd-pill cmd-pill-action"
+                onClick={() => onOpenOnboarding?.()}
               >
-
-                <MoreHorizontal size={19} />
-
+                <CalendarClock size={12} />
+                Set target date
               </button>
-
-            }
-
-          />
-
-
-          <div className="activity-feed">
-
-            {recent.map((entry) => {
-
-              const item =
-                activityLabels[entry.type] || {
-
-                  icon: Activity,
-
-                  detail: 'Preparation activity',
-
-                  color: 'purple',
-
-                }
-
-              return (
-
-                <div
-                  className="feed-item"
-                  key={entry.id}
-                >
-
-                  <div
-                    className={`feed-icon feed-${item.color}`}
-                  >
-
-                    <item.icon size={16} />
-
-                  </div>
-
-                  <div className="feed-copy">
-
-                    <strong>{entry.label}</strong>
-
-                    <span>{item.detail}</span>
-
-                  </div>
-
-                  <small>
-
-                    {activityDate(entry)}
-
-                  </small>
-
-                </div>
-
-              )
-
-            })}
-
-
-            {recent.length === 0 && (
-
-              <p className="inline-empty">
-
-                No activity yet. Complete a task or practice
-                question to get started.
-
-              </p>
-
             )}
-
+            <span className="cmd-pill">
+              <Clock size={12} />
+              {command.daily_study_minutes} min/day
+            </span>
           </div>
+        </div>
 
-        </section>
-
-
-        {/* WEEKLY FOCUS */}
-
-        <section className="focus-card">
-
-          <div className="focus-icon">
-
-            <Target size={20} />
-
-          </div>
-
-          <div>
-
-            <span>YOUR WEEKLY FOCUS</span>
-
-            <strong>
-
-              Build consistency, one day at a time.
-
-            </strong>
-
-            <p>
-
-              {
-
-                dailyProgress.completed
-
-                  ? 'You have completed your daily DSA goal!'
-
-                  : `Log ${dailyProgress.remaining} more DSA ${
-                      dailyProgress.remaining === 1
-                        ? 'problem'
-                        : 'problems'
-                    } to reach today's goal.`
-
-              }
-
-            </p>
-
-          </div>
-
-
-          <button
-
-            onClick={() =>
-              onNavigate('Learning Roadmap')
-            }
-
-            aria-label="Open roadmap"
-
+        <div className="cmd-header-actions">
+          <Button
+            type="button"
+            variant="secondary"
+            icon={SlidersHorizontal}
+            onClick={() => onOpenOnboarding?.()}
           >
+            {command.onboarding_completed ? 'Edit Goals' : 'Complete Setup'}
+          </Button>
+          {focus?.next_task_url ? (
+            <a
+              className="button button-primary cmd-continue-link"
+              href={focus.next_task_url}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span>Continue Learning</span>
+              <ExternalLink size={14} />
+            </a>
+          ) : (
+            <Button
+              type="button"
+              icon={ArrowRight}
+              onClick={() => onNavigate?.(focus?.target_page || 'My Preparation')}
+            >
+              Continue Learning
+            </Button>
+          )}
+        </div>
+      </header>
 
-            <ArrowUpRight size={17} />
-
-          </button>
-
+      {/* NON-BLOCKING SETUP PROMPT FOR EXISTING OR SKIPPED USERS */}
+      {!command.onboarding_completed && (
+        <section className="cmd-setup-banner" aria-label="Personalisation prompt">
+          <div className="cmd-setup-copy">
+            <Sparkles size={16} />
+            <div>
+              <strong>
+                {command.has_existing_data
+                  ? 'Personalise your daily study plan in 2 minutes'
+                  : 'Complete your 5-step onboarding to tailor Today’s Preparation Plan'}
+              </strong>
+              <span>
+                {command.has_existing_data
+                  ? 'Set your target role, skill comfort levels, and daily study time. All existing DSA problems, skills, and resumes remain untouched.'
+                  : 'Tell PlacementPath your role, skill level, and study schedule so every daily task fits your timeline.'}
+              </span>
+            </div>
+          </div>
+          <Button type="button" icon={ArrowRight} onClick={() => onOpenOnboarding?.()}>
+            Complete Setup
+          </Button>
         </section>
-
-      </div>
-
-
-      {/* ADD TASK DIALOG */}
-
-      {dialogOpen && (
-
-        <FormDialog
-
-          title="Add a task"
-
-          fields={[
-
-            {
-
-              name: 'title',
-
-              label: 'Task name',
-
-              required: true,
-
-              placeholder:
-                'What do you want to work on?',
-
-            },
-
-          ]}
-
-          onSave={addTask}
-
-          onClose={() => {
-
-            if (!taskBusyRef.current) {
-
-              setDialogOpen(false)
-
-            }
-
-          }}
-
-          saveLabel={
-            taskBusy
-              ? 'Saving...'
-              : 'Add task'
-          }
-
-        />
-
       )}
 
-    </>
+      {/* 2. PRIMARY ABOVE-THE-FOLD SECTION: TODAY'S PREPARATION PLAN */}
+      <section className="panel cmd-plan-panel" aria-label="Today's Preparation Plan">
+        <div className="cmd-plan-top">
+          <div className="cmd-plan-heading">
+            <div className="cmd-plan-title-row">
+              <h2>Today’s Preparation Plan</h2>
+              <span className="cmd-date-chip">{formatReadableDate(command.today_date)}</span>
+            </div>
+            <p>
+              <strong>
+                {command.completed_count}/{command.active_count} completed
+              </strong>{' '}
+              ({command.completion_percent}%) ·{' '}
+              {command.estimated_remaining_minutes > 0
+                ? `${command.estimated_remaining_minutes} min remaining today`
+                : 'All planned tasks done for today'}
+            </p>
+          </div>
 
+          <div className="cmd-plan-controls">
+            <Button
+              type="button"
+              variant="secondary"
+              icon={SlidersHorizontal}
+              onClick={() => setShowCustomize((prev) => !prev)}
+            >
+              Customize Plan
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              icon={RefreshCw}
+              disabled={regenerating}
+              onClick={handleRegenerate}
+            >
+              {regenerating ? 'Refreshing...' : 'Refresh Plan'}
+            </Button>
+            <Button
+              type="button"
+              icon={Plus}
+              onClick={() => setAddDialogOpen(true)}
+            >
+              Add Task
+            </Button>
+          </div>
+        </div>
+
+        <div className="cmd-plan-progress-wrap">
+          <ProgressBar value={command.completion_percent} color="purple" size="thin" />
+        </div>
+
+        {/* COLLAPSIBLE INLINE CUSTOMIZE BAR */}
+        {showCustomize && (
+          <form className="cmd-customize-bar" onSubmit={handleSaveCustomize}>
+            <div className="cmd-customize-row">
+              <div className="cmd-customize-group">
+                <label htmlFor="daily-minutes-select">Daily study time</label>
+                <select
+                  id="daily-minutes-select"
+                  value={customMinutes}
+                  onChange={(e) => setCustomMinutes(Number(e.target.value))}
+                >
+                  {STUDY_TIME_OPTIONS.map((mins) => (
+                    <option key={mins} value={mins}>
+                      {mins} minutes / day
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="cmd-customize-group cmd-customize-tracks">
+                <span>Active learning tracks</span>
+                <div className="cmd-track-chips">
+                  {(command.available_tracks || []).map((track) => {
+                    const active = customTracks.includes(track.slug)
+                    return (
+                      <button
+                        key={track.slug}
+                        type="button"
+                        className={`cmd-track-chip ${active ? 'active' : ''}`}
+                        onClick={() => toggleCustomTrack(track.slug)}
+                      >
+                        {active && <Check size={11} />}
+                        {track.short_label}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              <div className="cmd-customize-actions">
+                <Button type="button" variant="subtle" onClick={() => setShowCustomize(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={savingCustomize}>
+                  {savingCustomize ? 'Updating...' : 'Save & Update Plan'}
+                </Button>
+              </div>
+            </div>
+          </form>
+        )}
+
+        {/* ACTIONABLE DAILY TASK TABLE */}
+        {activeTasks.length === 0 ? (
+          <div className="cmd-empty-plan">
+            <strong>No active tasks scheduled for today</strong>
+            <p>
+              Generate a personalised daily plan from your enabled tracks or add your own custom study task.
+            </p>
+            <div className="cmd-empty-actions">
+              <Button type="button" icon={Sparkles} onClick={handleRegenerate} disabled={regenerating}>
+                Generate Today’s Plan
+              </Button>
+              <Button type="button" variant="secondary" icon={Plus} onClick={() => setAddDialogOpen(true)}>
+                Add Custom Task
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div className="cmd-task-list" role="list">
+            <div className="cmd-task-list-head" aria-hidden="true">
+              <span>Task & Topic</span>
+              <span>Category</span>
+              <span>Platform</span>
+              <span>Time</span>
+              <span>Actions</span>
+            </div>
+
+            {activeTasks.map((task) => {
+              const isDone = task.status === 'completed' || task.completed
+              const isBusy = busyTaskId === task.id
+
+              return (
+                <div
+                  key={task.id}
+                  role="listitem"
+                  className={`cmd-task-row ${isDone ? 'is-completed' : ''}`}
+                >
+                  <div className="cmd-task-main">
+                    <button
+                      type="button"
+                      className={`cmd-check-btn ${isDone ? 'checked' : ''}`}
+                      aria-label={isDone ? `Mark ${task.title} incomplete` : `Complete ${task.title}`}
+                      disabled={isBusy}
+                      onClick={() => handleTaskAction(task, isDone ? 'undo' : 'complete')}
+                    >
+                      {isDone && <Check size={12} />}
+                    </button>
+                    <div className="cmd-task-copy">
+                      <div className="cmd-task-title-line">
+                        <strong>{task.title}</strong>
+                        {task.difficulty && (
+                          <span className={`cmd-diff-badge diff-${task.difficulty.toLowerCase()}`}>
+                            {task.difficulty}
+                          </span>
+                        )}
+                        {task.source_problem_id && (
+                          <span className="cmd-revision-tag">Revision</span>
+                        )}
+                      </div>
+                      {task.topic && <span className="cmd-task-topic">{task.topic}</span>}
+                    </div>
+                  </div>
+
+                  <div className="cmd-task-category">
+                    <span className="cmd-cat-pill">{task.category}</span>
+                  </div>
+
+                  <div className="cmd-task-platform">
+                    <span>{task.platform}</span>
+                  </div>
+
+                  <div className="cmd-task-time">
+                    <Clock size={12} />
+                    <span>{task.estimated_minutes} min</span>
+                  </div>
+
+                  <div className="cmd-task-actions">
+                    {task.resource_url ? (
+                      <a
+                        className="cmd-btn-start"
+                        href={task.resource_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={`Open on ${task.platform}`}
+                      >
+                        <span>Start</span>
+                        <ExternalLink size={12} />
+                      </a>
+                    ) : (
+                      <button
+                        type="button"
+                        className="cmd-btn-start cmd-btn-start-local"
+                        onClick={() =>
+                          onNavigate?.(
+                            task.track_slug === 'communication'
+                              ? 'Interview Preparation'
+                              : 'My Preparation'
+                          )
+                        }
+                      >
+                        <span>Open</span>
+                        <ArrowRight size={12} />
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      className={`cmd-action-chip ${isDone ? 'cmd-action-undo' : 'cmd-action-done'}`}
+                      disabled={isBusy}
+                      onClick={() => handleTaskAction(task, isDone ? 'undo' : 'complete')}
+                      title={isDone ? 'Mark pending again' : 'Mark completed'}
+                    >
+                      {isDone ? <Undo2 size={12} /> : <CheckCircle2 size={12} />}
+                      <span>{isDone ? 'Undo' : 'Done'}</span>
+                    </button>
+
+                    {!isDone && (
+                      <>
+                        <button
+                          type="button"
+                          className="cmd-action-icon"
+                          disabled={isBusy}
+                          onClick={() => handleTaskAction(task, 'reschedule')}
+                          title="Reschedule to tomorrow"
+                          aria-label={`Reschedule ${task.title} to tomorrow`}
+                        >
+                          <CalendarClock size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          className="cmd-action-icon"
+                          disabled={isBusy}
+                          onClick={() => handleTaskAction(task, 'skip')}
+                          title="Skip for today"
+                          aria-label={`Skip ${task.title}`}
+                        >
+                          <SkipForward size={13} />
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )}
+
+        {/* SKIPPED TASKS STRIP */}
+        {skippedTasks.length > 0 && (
+          <div className="cmd-skipped-bar">
+            <span>Skipped today ({skippedTasks.length}):</span>
+            <div className="cmd-skipped-items">
+              {skippedTasks.map((task) => (
+                <button
+                  key={task.id}
+                  type="button"
+                  className="cmd-skipped-chip"
+                  disabled={busyTaskId === task.id}
+                  onClick={() => handleTaskAction(task, 'undo')}
+                  title="Restore to today's plan"
+                >
+                  <span>{task.title}</span>
+                  <RotateCcw size={11} />
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* 3. COMPACT SUPPORTING ROW BELOW TODAY'S PLAN */}
+      <div className="cmd-bottom-grid">
+        {/* CURRENT FOCUS & WEEKLY SUMMARY */}
+        <section className="panel cmd-subcard">
+          <div className="cmd-subcard-head">
+            <h3>Current Focus & Weekly Summary</h3>
+            <button
+              type="button"
+              className="cmd-link-btn"
+              onClick={() => onNavigate?.('My Progress')}
+            >
+              Full Progress <ArrowRight size={12} />
+            </button>
+          </div>
+
+          <div className="cmd-focus-box">
+            <span className="cmd-focus-track">{focus?.track_label || 'Placement Preparation'}</span>
+            <strong>{focus?.topic || 'Choose your next topic'}</strong>
+            {focus?.next_task_title && (
+              <small>
+                Next up: {focus.next_task_title}
+                {focus.next_task_platform ? ` · ${focus.next_task_platform}` : ''}
+              </small>
+            )}
+          </div>
+
+          <div className="cmd-mini-stats">
+            <div>
+              <strong>{weekly?.tasks_completed_7d ?? 0}</strong>
+              <span>Tasks done (7d)</span>
+            </div>
+            <div>
+              <strong>{weekly?.active_days_last_7 ?? 0}/7</strong>
+              <span>Active days</span>
+            </div>
+            <div>
+              <strong className="cmd-streak-val">
+                <Flame size={14} /> {weekly?.current_streak_days ?? 0}d
+              </strong>
+              <span>Streak</span>
+            </div>
+          </div>
+
+          <div className="cmd-dsa-source-split">
+            <div className="cmd-source-row">
+              <span>Manually logged DSA solved</span>
+              <strong>{weekly?.manually_logged_dsa_solved ?? 0}</strong>
+            </div>
+            <div className="cmd-source-row">
+              <span>Synced external platform solved</span>
+              <strong>{weekly?.external_synced_dsa_solved ?? 0}</strong>
+            </div>
+            <small className="cmd-source-note">{weekly?.external_sync_note}</small>
+          </div>
+        </section>
+
+        {/* UPCOMING REVISIONS */}
+        <section className="panel cmd-subcard">
+          <div className="cmd-subcard-head">
+            <h3>Upcoming Revisions</h3>
+            <button
+              type="button"
+              className="cmd-link-btn"
+              onClick={() => onNavigate?.('DSA Analytics')}
+            >
+              DSA Analytics <ArrowRight size={12} />
+            </button>
+          </div>
+
+          {command.upcoming_revisions?.length > 0 ? (
+            <ul className="cmd-revision-list">
+              {command.upcoming_revisions.map((item) => (
+                <li key={item.problem_id} className="cmd-revision-item">
+                  <div className="cmd-revision-copy">
+                    <div className="cmd-revision-top">
+                      <strong>{item.title}</strong>
+                      <span className={`cmd-urgency urgency-${item.urgency.toLowerCase().replace(/\s+/g, '-')}`}>
+                        {item.urgency}
+                      </span>
+                    </div>
+                    <small>
+                      {item.topic} · {item.difficulty} — {item.reason}
+                    </small>
+                  </div>
+                  {item.problem_link && (
+                    <a
+                      href={item.problem_link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="cmd-rev-link"
+                      aria-label={`Open ${item.title}`}
+                    >
+                      <ExternalLink size={13} />
+                    </a>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="cmd-subcard-empty">
+              <p>No spaced-repetition revisions are overdue right now.</p>
+              <small>
+                As you solve and log DSA problems in My Preparation, PlacementPath automatically schedules revisions here.
+              </small>
+            </div>
+          )}
+        </section>
+
+        {/* AI MENTOR DAILY RECOMMENDATION */}
+        <section className="panel cmd-subcard cmd-mentor-card">
+          <div className="cmd-subcard-head">
+            <h3>AI Mentor Recommendation</h3>
+            <span className="cmd-provider-pill" title="Active AI Mentor engine">
+              {advice?.provider_label || 'Deterministic Fallback'}
+            </span>
+          </div>
+
+          <div className="cmd-mentor-body">
+            <strong>{advice?.headline}</strong>
+            <p>{advice?.message}</p>
+          </div>
+
+          <div className="cmd-mentor-footer">
+            <span className="cmd-mentor-prompt">
+              Try asking: “{advice?.suggested_question || 'What should I revise this week?'}”
+            </span>
+            <Button
+              type="button"
+              variant="secondary"
+              icon={Sparkles}
+              onClick={() => onNavigate?.('AI Mentor')}
+            >
+              Open AI Mentor
+            </Button>
+          </div>
+        </section>
+      </div>
+
+      {/* ADD CUSTOM DAILY TASK MODAL */}
+      {addDialogOpen && (
+        <FormDialog
+          title="Add Custom Daily Task"
+          saveLabel="Add to Today"
+          onClose={() => setAddDialogOpen(false)}
+          onSave={handleCreateCustomTask}
+          fields={[
+            {
+              name: 'title',
+              label: 'Task Title',
+              required: true,
+              placeholder: 'e.g. Solve Valid Parentheses on LeetCode',
+            },
+            {
+              name: 'category',
+              label: 'Category',
+              type: 'select',
+              options: [
+                'DSA',
+                'Aptitude',
+                'Development',
+                'AI & Tech',
+                'Core CS',
+                'Communication',
+                'Personal',
+              ],
+            },
+            {
+              name: 'topic',
+              label: 'Topic (optional)',
+              placeholder: 'e.g. Stacks, DBMS Indexing',
+            },
+            {
+              name: 'platform',
+              label: 'Source Platform',
+              defaultValue: 'Personal Task',
+              placeholder: 'e.g. LeetCode, HackerRank, Personal Task',
+            },
+            {
+              name: 'estimated_minutes',
+              label: 'Estimated Minutes',
+              type: 'number',
+              min: 5,
+              max: 240,
+              defaultValue: '30',
+            },
+            {
+              name: 'link',
+              label: 'Resource or Problem URL (optional)',
+              type: 'url',
+              placeholder: 'https://leetcode.com/problems/...',
+            },
+          ]}
+        />
+      )}
+    </div>
   )
-
 }
-
 
 export default DashboardPage

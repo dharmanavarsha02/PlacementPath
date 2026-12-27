@@ -4,6 +4,8 @@ import {
   Check,
   CheckCircle2,
   Lock,
+  RefreshCw,
+  Server,
 } from 'lucide-react'
 
 import {
@@ -17,6 +19,8 @@ import {
   updateProfile,
   updatePreferences,
   changePassword,
+  checkBackendHealth,
+  checkBackendReadiness,
 } from './services/api.js'
 
 
@@ -65,6 +69,15 @@ export function SettingsPage({
   const [error, setError] = useState('')
 
   const [retry, setRetry] = useState(0)
+
+  const [diagnostics, setDiagnostics] = useState({
+    state: 'checking',
+    apiStatus: '',
+    dbStatus: '',
+    version: '',
+    error: '',
+  })
+  const [diagAttempt, setDiagAttempt] = useState(0)
 
   const busyRef = useRef(false)
 
@@ -147,6 +160,44 @@ export function SettingsPage({
     }
 
   }, [token, retry])
+
+  // ==========================================
+  // SYSTEM DIAGNOSTICS & BACKEND HEALTH
+  // ==========================================
+
+  useEffect(() => {
+    let active = true
+    async function checkSystem() {
+      setDiagnostics((prev) => ({ ...prev, state: 'checking', error: '' }))
+      try {
+        const [health, ready] = await Promise.all([
+          checkBackendHealth(),
+          checkBackendReadiness(),
+        ])
+        if (!active) return
+        setDiagnostics({
+          state: 'connected',
+          apiStatus: health?.status || 'ok',
+          dbStatus: ready?.database || 'connected',
+          version: ready?.version || health?.version || '',
+          error: '',
+        })
+      } catch (err) {
+        if (!active) return
+        setDiagnostics({
+          state: 'error',
+          apiStatus: 'unreachable',
+          dbStatus: 'unknown',
+          version: '',
+          error: err.message || 'Unable to verify backend connectivity.',
+        })
+      }
+    }
+    checkSystem()
+    return () => {
+      active = false
+    }
+  }, [diagAttempt])
 
 
   // ==========================================
@@ -1056,6 +1107,67 @@ export function SettingsPage({
           </div>
 
         </form>
+
+      </section>
+
+      {/* SYSTEM DIAGNOSTICS & BACKEND HEALTH */}
+
+      <section
+        className="panel settings-panel"
+        style={{ marginTop: '24px' }}
+        aria-label="System Diagnostics"
+      >
+
+        <PanelHeading
+          title="System Diagnostics & Backend Health"
+          subtitle="Check live API and PostgreSQL database connectivity."
+        />
+
+        <div className="preference-row">
+
+          <div>
+
+            <strong>API & Database Status</strong>
+
+            <span>
+              {diagnostics.state === 'checking'
+                ? 'Checking backend service and PostgreSQL readiness...'
+                : diagnostics.state === 'connected'
+                  ? `Backend API: ${diagnostics.apiStatus} · Database: ${diagnostics.dbStatus}${diagnostics.version ? ` · v${diagnostics.version}` : ''}`
+                  : diagnostics.error}
+            </span>
+
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+
+            <span
+              className={`backend-connection backend-connection-${diagnostics.state}`}
+              style={{ marginTop: 0 }}
+            >
+              <span className="backend-connection-indicator">
+                <span className="backend-connection-dot" />
+                {diagnostics.state === 'checking'
+                  ? 'Checking...'
+                  : diagnostics.state === 'connected'
+                    ? 'Connected'
+                    : 'Offline'}
+              </span>
+            </span>
+
+            <Button
+              type="button"
+              variant="secondary"
+              icon={diagnostics.state === 'checking' ? Server : RefreshCw}
+              disabled={diagnostics.state === 'checking'}
+              onClick={() => setDiagAttempt((n) => n + 1)}
+            >
+              Re-check
+            </Button>
+
+          </div>
+
+        </div>
 
       </section>
 

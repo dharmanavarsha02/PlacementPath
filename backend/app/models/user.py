@@ -30,6 +30,7 @@ if TYPE_CHECKING:
     from .mock_interview import MockInterviewSession
     from .job_opportunity import SavedOpportunity
     from .readiness_snapshot import ReadinessSnapshot
+    from .student_profile import StudentProfile
 
 
 class User(Base):
@@ -181,6 +182,13 @@ class User(Base):
 
     readiness_snapshots: Mapped[list[ReadinessSnapshot]] = relationship(
         back_populates="user",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
+    student_profile: Mapped[StudentProfile | None] = relationship(
+        back_populates="user",
+        uselist=False,
         cascade="all, delete-orphan",
         passive_deletes=True,
     )

@@ -1,8 +1,8 @@
 # PlacementPath — Product & Engineering Roadmap
 
-**Current Branch:** `development/v1.1`  
+**Current Branch:** `restructure/v2.0` (branched from `development/v1.1` at tag `v1.1-pre-restructure`)  
 **Stack:** React 19 + Vite (Frontend) · Python 3.12 + FastAPI + SQLAlchemy 2 + Alembic (Backend) · PostgreSQL 16 (Database)  
-**Last Updated:** December 26, 2026
+**Last Updated:** December 27, 2026
 
 ---
 
@@ -124,3 +124,17 @@
 - [x] Multi-arch (`linux/arm64` + `linux/amd64`) `backend/Dockerfile`, `frontend/Dockerfile`, `frontend/nginx.conf`, `docker-compose.yml`, and GitHub Actions CI (`.github/workflows/ci.yml`)
 - [x] Full automated test suite (**46/46 passing**), responsive desktop & mobile (`390×844`) live browser QA, and repository/history secret scan
 - [x] Complete documentation suite: `README.md`, `ROADMAP.md`, `DEVELOPMENT_LOG.md`, `ARCHITECTURE.md`, `DEPLOYMENT.md`, `SECURITY.md`, and `INTERVIEW_GUIDE.md`
+
+---
+
+## PlacementPath 2.0 — Product Restructuring (`restructure/v2.0`)
+
+| Phase | Scope | Status |
+| --- | --- | --- |
+| 2.0 Phase 1 | Audit & Architecture Plan (`PLACEMENTPATH_2_0_ARCHITECTURE_PLAN.md`) | Completed & Approved |
+| 2.0 Phase 2 | Simplification: student-only platform, 6+2 collapsible sidebar, consolidated hub pages, college/faculty removal, DB backup verified | Completed, Live-Verified & Approved (`e5d8042`) |
+| 2.0 Phase 3 | Personalised 5-Step Onboarding Wizard, Action-Oriented Daily Preparation Command Centre (above the fold), curated external resource URLs, weekly charts moved to My Progress, backend health moved to Settings | Completed & Live-Verified (**54/54** tests, awaiting user approval) |
+| 2.0 Phase 4 | Unified Preparation Tracks, Curated DSA Track Progression & Deep Progress Integration | Pending Approval |
+| 2.0 Phase 5 | AI Mentor Central Intelligence & Adaptive Planning | Pending |
+| 2.0 Phase 6 | Career Preparation Consolidation (Interview Feedback Loop, Resume/Portfolio, Opportunities) | Pending |
+| 2.0 Phase 7 | Full End-to-End Verification & Final 2.0 Release Prep | Pending |

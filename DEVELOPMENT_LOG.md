@@ -496,3 +496,30 @@ All endpoints require `Authorization: Bearer <jwt>` and enforce strict `user_id 
 - **Backend Automated Suite (`unittest` + PostgreSQL 16):** **46 / 46 tests passing** (`12.49s`), including `test_security_and_production.py` (security headers, `/health/ready`, JWT expiry/tampering, deactivated users, login rate limiting `429`, spoofed PDF rejection, pagination, and realistic 50-problem volume latency of `36.4 ms`).
 - **Frontend ESLint & Production Build:** **0 errors, 0 warnings** repo-wide; `vite build` passed in `7.32s`.
 - **Live End-to-End Browser QA:** Verified all 7 lazy-loaded student modules + desktop (`1440×900`) & mobile (`390×844`) responsive drawer/stacking with **0 console errors and 0 HTTP 4xx/5xx errors**.
+
+
+---
+
+## PlacementPath 2.0 — Phase 3: Personalised Student Onboarding & Action-Oriented Dashboard
+
+### What Was Implemented
+1. **Student Onboarding Profile & Actionable Daily Tasks Schema (`2685ae4f59b6`)**:
+   - Added strictly additive PostgreSQL migration `backend/alembic/versions/2685ae4f59b6_add_student_profiles_and_actionable_.py` creating `student_profiles` (1:1 with `users`) and extending `daily_tasks` with `category`, `track_slug`, `topic`, `difficulty`, `estimated_minutes`, `platform`, `resource_url`, `status`, `source_problem_id`, `source_catalog_key`, and `ai_generated` (preserving all existing student records and dormant tables).
+2. **Curated External Resource Catalogue (`backend/app/data/resource_catalog.py`)**:
+   - Verified external problem and learning URLs across all 6 tracks (`dsa`, `aptitude`, `development`, `ai_tech`, `core_cs`, `communication`) covering LeetCode, HackerRank, IndiaBix, Microsoft Learn, and official technical docs — eliminating fabricated URLs or placeholder links.
+3. **Onboarding & Daily Command Centre API (`backend/app/routers/onboarding.py`, `backend/app/services/onboarding_dashboard_service.py`)**:
+   - `GET/PUT /onboarding/profile`, `POST /onboarding/complete` (non-destructive seeding of skills and roadmap milestones + initial daily plan generation).
+   - `GET /dashboard/today`, `POST /dashboard/today/generate`, `PUT /dashboard/today/customize`, `POST /dashboard/tasks`, and `PATCH /dashboard/tasks/{task_id}/action` (`complete`, `undo`, `skip`, `reschedule`).
+   - Completing a task logs `Activity` and synchronizes spaced-repetition revision timestamps when linked to a tracked `DSAProblem`.
+   - Explicitly separates `manually_logged_dsa_solved` from `external_synced_dsa_solved` and labels AI Mentor recommendations honestly (`Deterministic Mentor — Fallback Mode` when no LLM key is configured).
+4. **Frontend Redesign & Module Realignment**:
+   - Created 5-step `OnboardingWizard.jsx` + `OnboardingWizard.css` (auto-opens for brand-new accounts; non-blocking setup prompt for existing students so zero data is lost).
+   - Rebuilt `DashboardPage.jsx` + `DashboardPage.css` with a compact greeting/goal header strip and **Today's Preparation Plan** immediately visible above the fold (`Start ↗`, `Done`/`Undo`, `Tomorrow`, `Skip`, inline `Customize Plan`, `Add Task`).
+   - Moved weekly `DsaChart` and `StudyChart` into **My Progress → Weekly Activity Charts** (`ProgressHubPage.jsx`).
+   - Moved **System Diagnostics & Backend Health** (`/health` + `/health/ready`) into **Settings** (`SettingsPage.jsx`).
+
+### Verification Results
+- **Database Migration:** `alembic upgrade head` -> `2685ae4f59b6 (head)` applied cleanly.
+- **Automated Backend Tests:** **54/54 passing** (`14.50s`), including 9 transactional PostgreSQL integration tests in `backend/tests/test_onboarding_dashboard.py` covering strict daily study-time budget caps, distinct career-goal/skill/availability plans, completed-task non-repetition on refresh, and deep-URL verification across the entire resource catalogue.
+- **Frontend Quality Gates:** ESLint **0 errors, 0 warnings**; `vite build` clean.
+- **Live Browser Verification (`1440×900`):** Verified existing-user 5-step onboarding (skipping Step 4), above-the-fold Today's Preparation Plan with real LeetCode/IndiaBix/GitHub URLs, `Done`/`Reschedule`/`Skip`/`Customize Plan` actions, existing DSA/skills preservation, `My Progress → Weekly Activity Charts`, `Settings → System Diagnostics`, and 6+2 student-only sidebar with **0 console errors and 0 HTTP 4xx/5xx errors**.

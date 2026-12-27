@@ -1,0 +1,861 @@
+.cmd-shell {
+  display: grid;
+  gap: 16px;
+}
+
+.cmd-state-panel {
+  padding: 28px;
+  text-align: center;
+  color: #6b7085;
+  font-size: 13px;
+}
+
+.cmd-error-text {
+  color: #c23b45;
+  margin-bottom: 12px;
+}
+
+/* 1. Compact Header Strip (low height so Today's Plan sits above the fold) */
+.cmd-header-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 20px;
+  border: 1px solid #e7e6f8;
+  border-radius: 11px;
+  background: linear-gradient(95deg, #faf9ff 0%, #f5f4ff 100%);
+}
+
+.cmd-header-left {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.cmd-header-left h1 {
+  margin: 0;
+  color: #25273b;
+  font: 700 20px/1.2 'Manrope', sans-serif;
+  letter-spacing: -0.4px;
+}
+
+.cmd-meta-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+
+.cmd-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border: 1px solid #e4e4f1;
+  border-radius: 999px;
+  background: #fff;
+  color: #5c6075;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.cmd-pill-role {
+  border-color: #d8d3fa;
+  background: #f1efff;
+  color: #4f42c0;
+  font-weight: 600;
+}
+
+.cmd-pill-action {
+  cursor: pointer;
+  color: #5a4dc8;
+  border-style: dashed;
+}
+
+.cmd-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.cmd-continue-link {
+  text-decoration: none;
+}
+
+/* Non-blocking setup prompt strip */
+.cmd-setup-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 11px 16px;
+  border: 1px solid #dcd7fa;
+  border-radius: 10px;
+  background: #f5f3ff;
+}
+
+.cmd-setup-copy {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: #4f43b8;
+}
+
+.cmd-setup-copy svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+.cmd-setup-copy strong {
+  display: block;
+  color: #2c2857;
+  font-size: 12.5px;
+}
+
+.cmd-setup-copy span {
+  display: block;
+  color: #636283;
+  font-size: 11px;
+  margin-top: 1px;
+}
+
+/* 2. Today's Preparation Plan Panel */
+.cmd-plan-panel {
+  padding: 18px 20px;
+}
+
+.cmd-plan-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.cmd-plan-title-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.cmd-plan-title-row h2 {
+  margin: 0;
+  color: #232538;
+  font: 700 16px/1.25 'Manrope', sans-serif;
+}
+
+.cmd-date-chip {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #f3f4f9;
+  color: #6b7085;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.cmd-plan-heading p {
+  margin: 4px 0 0;
+  color: #777c90;
+  font-size: 12px;
+}
+
+.cmd-plan-heading p strong {
+  color: #36394e;
+}
+
+.cmd-plan-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+
+.cmd-plan-progress-wrap {
+  margin: 12px 0 14px;
+}
+
+/* Inline Customize Plan Bar */
+.cmd-customize-bar {
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border: 1px solid #e4e2f7;
+  border-radius: 9px;
+  background: #faf9ff;
+}
+
+.cmd-customize-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 14px;
+}
+
+.cmd-customize-group {
+  display: grid;
+  gap: 5px;
+}
+
+.cmd-customize-group label,
+.cmd-customize-group > span {
+  color: #5b5f74;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.cmd-customize-group select {
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid #dcdde8;
+  border-radius: 7px;
+  background: #fff;
+  color: #34374a;
+  font-size: 11.5px;
+}
+
+.cmd-customize-tracks {
+  flex: 1;
+  min-width: 240px;
+}
+
+.cmd-track-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cmd-track-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 9px;
+  border: 1px solid #dde0ec;
+  border-radius: 999px;
+  background: #fff;
+  color: #63687e;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.cmd-track-chip.active {
+  border-color: #6256d6;
+  background: #efedff;
+  color: #4f42be;
+  font-weight: 600;
+}
+
+.cmd-customize-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+/* Task List Table */
+.cmd-task-list {
+  display: grid;
+  gap: 6px;
+}
+
+.cmd-task-list-head,
+.cmd-task-row {
+  display: grid;
+  grid-template-columns: minmax(220px, 2.5fr) 120px 130px 76px 215px;
+  align-items: center;
+  gap: 10px;
+}
+
+.cmd-task-list-head {
+  padding: 0 12px 6px;
+  border-bottom: 1px solid #eff0f5;
+  color: #8f94a6;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+}
+
+.cmd-task-row {
+  padding: 10px 12px;
+  border: 1px solid #eef0f6;
+  border-radius: 9px;
+  background: #fff;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.cmd-task-row:hover {
+  border-color: #dad6f6;
+  background: #fcfcff;
+}
+
+.cmd-task-row.is-completed {
+  background: #f8fbf9;
+  border-color: #e0f0e6;
+}
+
+.cmd-task-row.is-completed .cmd-task-copy strong {
+  text-decoration: line-through;
+  color: #7c8791;
+}
+
+.cmd-task-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.cmd-check-btn {
+  display: grid;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1.5px solid #c9cddc;
+  border-radius: 6px;
+  background: #fff;
+  color: #fff;
+  cursor: pointer;
+}
+
+.cmd-check-btn.checked {
+  border-color: #399966;
+  background: #399966;
+}
+
+.cmd-task-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cmd-task-title-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.cmd-task-copy strong {
+  color: #292c40;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.cmd-task-topic {
+  color: #82879b;
+  font-size: 11px;
+}
+
+.cmd-diff-badge {
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 600;
+}
+
+.cmd-diff-badge.diff-easy {
+  background: #eaf8f0;
+  color: #2f7c54;
+}
+
+.cmd-diff-badge.diff-medium {
+  background: #fff4e5;
+  color: #b56d18;
+}
+
+.cmd-diff-badge.diff-hard {
+  background: #fdecef;
+  color: #b83d4d;
+}
+
+.cmd-revision-tag {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #f1efff;
+  color: #5b4ec9;
+  font-size: 9.5px;
+  font-weight: 600;
+}
+
+.cmd-cat-pill {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: #f3f4fa;
+  color: #555970;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.cmd-task-platform {
+  color: #555a70;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.cmd-task-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #6b7085;
+  font-size: 11px;
+}
+
+.cmd-task-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+}
+
+.cmd-btn-start {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 9px;
+  border: 1px solid #d5d0f8;
+  border-radius: 6px;
+  background: #f4f2ff;
+  color: #5547c8;
+  font-size: 11px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.cmd-btn-start:hover {
+  background: #6256d6;
+  border-color: #6256d6;
+  color: #fff;
+}
+
+.cmd-action-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid #e1e3ee;
+  border-radius: 6px;
+  background: #fff;
+  color: #4f5469;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cmd-action-done:hover {
+  border-color: #399966;
+  color: #2b7d52;
+  background: #f1fbf5;
+}
+
+.cmd-action-undo {
+  border-color: #d5e8dc;
+  background: #f3faf6;
+  color: #2f7a53;
+}
+
+.cmd-action-icon {
+  display: inline-grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border: 1px solid #e6e7f0;
+  border-radius: 6px;
+  background: #fff;
+  color: #7c8094;
+  cursor: pointer;
+}
+
+.cmd-action-icon:hover {
+  border-color: #cfcbf6;
+  color: #574ac7;
+  background: #f8f7ff;
+}
+
+.cmd-empty-plan {
+  padding: 28px 16px;
+  text-align: center;
+  border: 1px dashed #dde0ec;
+  border-radius: 10px;
+  background: #fafbfd;
+}
+
+.cmd-empty-plan strong {
+  display: block;
+  color: #2f3247;
+  font-size: 13.5px;
+}
+
+.cmd-empty-plan p {
+  margin: 5px 0 14px;
+  color: #7b8094;
+  font-size: 12px;
+}
+
+.cmd-empty-actions {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.cmd-skipped-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #eff0f5;
+  color: #888da0;
+  font-size: 11px;
+}
+
+.cmd-skipped-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cmd-skipped-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border: 1px solid #e5e7f0;
+  border-radius: 999px;
+  background: #fafbfd;
+  color: #666b80;
+  font-size: 10.5px;
+  cursor: pointer;
+}
+
+/* 3. Supporting Row Below Today's Plan */
+.cmd-bottom-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.cmd-subcard {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
+}
+
+.cmd-subcard-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 8px;
+}
+
+.cmd-subcard-head h3 {
+  margin: 0;
+  color: #282b3f;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.cmd-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #6053cf;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cmd-focus-box {
+  display: grid;
+  gap: 3px;
+  padding: 10px 12px;
+  border: 1px solid #eae8fb;
+  border-radius: 8px;
+  background: #f9f8ff;
+}
+
+.cmd-focus-track {
+  color: #6c60d1;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.cmd-focus-box strong {
+  color: #282b40;
+  font-size: 13px;
+}
+
+.cmd-focus-box small {
+  color: #777c90;
+  font-size: 11px;
+}
+
+.cmd-mini-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.cmd-mini-stats > div {
+  padding: 8px 9px;
+  border: 1px solid #eef0f6;
+  border-radius: 8px;
+  background: #fafbfd;
+}
+
+.cmd-mini-stats strong {
+  display: block;
+  color: #272a3e;
+  font-size: 15px;
+}
+
+.cmd-streak-val {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 3px;
+  color: #c96a1c !important;
+}
+
+.cmd-mini-stats span {
+  display: block;
+  color: #84899d;
+  font-size: 10px;
+  margin-top: 2px;
+}
+
+.cmd-dsa-source-split {
+  display: grid;
+  gap: 4px;
+  padding-top: 8px;
+  border-top: 1px solid #eff0f6;
+}
+
+.cmd-source-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #5e6277;
+  font-size: 11px;
+}
+
+.cmd-source-row strong {
+  color: #2c2f44;
+}
+
+.cmd-source-note {
+  color: #8b90a3;
+  font-size: 10px;
+  margin-top: 2px;
+}
+
+/* Revisions */
+.cmd-revision-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cmd-revision-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 11px;
+  border: 1px solid #eef0f6;
+  border-radius: 8px;
+  background: #fafbfd;
+}
+
+.cmd-revision-copy {
+  min-width: 0;
+}
+
+.cmd-revision-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cmd-revision-top strong {
+  color: #2b2e43;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cmd-revision-copy small {
+  display: block;
+  color: #7f8498;
+  font-size: 10.5px;
+  margin-top: 2px;
+}
+
+.cmd-urgency {
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 600;
+  background: #f1efff;
+  color: #5b4ec9;
+  flex: 0 0 auto;
+}
+
+.cmd-urgency.urgency-overdue {
+  background: #fdecef;
+  color: #b83d4d;
+}
+
+.cmd-rev-link {
+  display: inline-grid;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid #e2e4ef;
+  border-radius: 6px;
+  background: #fff;
+  color: #5e51cc;
+}
+
+.cmd-subcard-empty {
+  padding: 14px 12px;
+  border: 1px dashed #e2e4ef;
+  border-radius: 8px;
+  background: #fafbfd;
+}
+
+.cmd-subcard-empty p {
+  margin: 0 0 4px;
+  color: #414559;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.cmd-subcard-empty small {
+  color: #82879b;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+/* AI Mentor Card */
+.cmd-provider-pill {
+  padding: 2px 8px;
+  border: 1px solid #e4e1fa;
+  border-radius: 999px;
+  background: #f6f4ff;
+  color: #5d50ca;
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  max-width: 100%;
+}
+
+.cmd-mentor-body strong {
+  display: block;
+  color: #272a3e;
+  font-size: 13px;
+  margin-bottom: 5px;
+}
+
+.cmd-mentor-body p {
+  margin: 0;
+  color: #666b80;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.cmd-mentor-footer {
+  margin-top: auto;
+  display: grid;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #eff0f6;
+}
+
+.cmd-mentor-prompt {
+  color: #7c8096;
+  font-size: 11px;
+  font-style: italic;
+}
+
+/* Dark theme support */
+.theme-dark .cmd-header-strip {
+  background: linear-gradient(95deg, #1d2031 0%, #22253a 100%);
+  border-color: #2f334b;
+}
+
+.theme-dark .cmd-header-left h1,
+.theme-dark .cmd-plan-title-row h2,
+.theme-dark .cmd-task-copy strong,
+.theme-dark .cmd-subcard-head h3,
+.theme-dark .cmd-focus-box strong,
+.theme-dark .cmd-mini-stats strong,
+.theme-dark .cmd-mentor-body strong {
+  color: #eef0f8;
+}
+
+.theme-dark .cmd-pill,
+.theme-dark .cmd-task-row,
+.theme-dark .cmd-mini-stats > div,
+.theme-dark .cmd-revision-item,
+.theme-dark .cmd-action-chip,
+.theme-dark .cmd-action-icon {
+  background: #1e2130;
+  border-color: #2f3348;
+  color: #cfd3e6;
+}
+
+.theme-dark .cmd-setup-banner,
+.theme-dark .cmd-customize-bar,
+.theme-dark .cmd-focus-box {
+  background: #202338;
+  border-color: #343854;
+}
+
+.theme-dark .cmd-setup-copy strong {
+  color: #eef0f8;
+}
+
+@media (max-width: 1140px) {
+  .cmd-task-list-head {
+    display: none;
+  }
+  .cmd-task-row {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .cmd-task-actions {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+  .cmd-bottom-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 760px) {
+  .cmd-header-strip,
+  .cmd-plan-top,
+  .cmd-setup-banner {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .cmd-header-actions {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+}

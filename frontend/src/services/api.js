@@ -1416,6 +1416,117 @@ export async function recordReadinessSnapshot(token) {
 }
 
 
+// ==========================================
+// SYSTEM READINESS DIAGNOSTICS (SETTINGS)
+// ==========================================
+
+export async function checkBackendReadiness() {
+  return apiRequest('/health/ready', {
+    method: 'GET',
+    timeoutMs: 8000,
+  })
+}
+
+
+// ==========================================
+// STUDENT ONBOARDING & ACTIONABLE DASHBOARD (2.0 PHASE 3)
+// ==========================================
+
+export async function getOnboardingProfile(token) {
+  return apiRequest('/onboarding/profile', {
+    method: 'GET',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  })
+}
+
+
+export async function saveOnboardingProfile(token, payload) {
+  return apiRequest('/onboarding/profile', {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  })
+}
+
+
+export async function completeOnboarding(token, payload = null) {
+  return apiRequest('/onboarding/complete', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: payload ? JSON.stringify(payload) : undefined,
+  })
+}
+
+
+export async function getDashboardToday(token) {
+  return apiRequest('/dashboard/today', {
+    method: 'GET',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  })
+}
+
+
+export async function regenerateDashboardToday(token) {
+  return apiRequest('/dashboard/today/generate', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  })
+}
+
+
+export async function customizeDashboardPlan(token, payload) {
+  return apiRequest('/dashboard/today/customize', {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  })
+}
+
+
+export async function createCustomDailyTask(token, payload) {
+  return apiRequest('/dashboard/tasks', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  })
+}
+
+
+export async function performDailyTaskAction(token, taskId, action, rescheduleDate = null) {
+  const body = { action }
+  if (rescheduleDate) {
+    body.reschedule_date = rescheduleDate
+  }
+  return apiRequest(`/dashboard/tasks/${taskId}/action`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(body),
+  })
+}
+
+
+
 
 
 

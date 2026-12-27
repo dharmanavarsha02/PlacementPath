@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Sparkles } from 'lucide-react'
 
 import {
@@ -14,6 +14,7 @@ import {
 } from './data.js'
 
 import DashboardPage from './DashboardPage.jsx'
+import OnboardingWizard from './OnboardingWizard.jsx'
 
 const PreparationHubPage = lazy(() => import('./PreparationHubPage.jsx'))
 const ProgressHubPage = lazy(() => import('./ProgressHubPage.jsx'))
@@ -46,6 +47,7 @@ import {
   getSettings,
   getActivities,
   createActivity,
+  getOnboardingProfile,
 } from './services/api.js'
 
 import Auth from './Auth.jsx'
@@ -401,6 +403,14 @@ function Workspace({
   const [feedback, setFeedback] =
     useState(null)
 
+  const [onboardingOpen, setOnboardingOpen] =
+    useState(false)
+
+  const [dashboardRefresh, setDashboardRefresh] =
+    useState(0)
+
+  const onboardingCheckedRef = useRef(false)
+
 
   // ==========================================
   // NOTIFICATION MANAGEMENT
@@ -419,6 +429,27 @@ function Workspace({
     []
   )
 
+
+  useEffect(() => {
+    if (onboardingCheckedRef.current) return undefined
+    let active = true
+    getOnboardingProfile(token)
+      .then((profile) => {
+        if (!active) return
+        onboardingCheckedRef.current = true
+        // Auto-open 5-step onboarding only for brand-new accounts with no existing records.
+        // Existing students with saved data keep immediate access and see a non-blocking banner.
+        if (!profile.onboarding_completed && !profile.has_existing_data) {
+          setOnboardingOpen(true)
+        }
+      })
+      .catch(() => {
+        // Non-fatal: Dashboard handles errors and setup prompt cleanly.
+      })
+    return () => {
+      active = false
+    }
+  }, [token])
 
   // ==========================================
   // SETTINGS LOAD WARNING
@@ -952,6 +983,10 @@ function Workspace({
     activitiesLoading,
 
     activitiesError,
+
+    onOpenOnboarding: () => setOnboardingOpen(true),
+
+    dashboardRefresh,
   }
 
 
@@ -1261,6 +1296,53 @@ function Workspace({
         </footer>
 
       </div>
+
+
+      {/* Onboarding Wizard */}
+
+      {onboardingOpen && (
+
+        <OnboardingWizard
+
+          token={token}
+
+          notify={notify}
+
+          onClose={() => setOnboardingOpen(false)}
+
+          onCompleted={(_result, savedPayload) => {
+
+            setOnboardingOpen(false)
+
+            if (savedPayload) {
+
+              updateData('profile', (current) => ({
+
+                ...current,
+
+                name: savedPayload.name || current.name,
+
+                college: savedPayload.college ?? current.college,
+
+                graduationYear: savedPayload.graduation_year ?? current.graduationYear,
+
+                targetRole: savedPayload.target_role ?? current.targetRole,
+
+              }))
+
+            }
+
+            refreshSkills()
+
+            refreshActivities()
+
+            setDashboardRefresh((n) => n + 1)
+
+          }}
+
+        />
+
+      )}
 
 
       {/* Notifications */}
