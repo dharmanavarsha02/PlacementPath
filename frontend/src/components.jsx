@@ -1,19 +1,24 @@
 import { useState } from 'react'
 import {
-  AlertCircle, ArrowUpRight, Bell, BookOpen, BriefcaseBusiness, Check,
-  CheckCircle2, ChevronDown, ChevronRight, CircleHelp, Code2, FileText, LayoutDashboard,
-  Menu, MessageSquareText, MoreHorizontal, Search, Settings, Sparkles, Target,
+  AlertCircle, ArrowUpRight, BarChart3, Bell, BookOpen, BriefcaseBusiness, Check,
+  CheckCircle2, ChevronDown, ChevronRight, CircleHelp, Code2, Compass, FileSearch, FileText, LayoutDashboard,
+  Link2, LogOut, Menu, MessageSquareText, MoreHorizontal, Search, Settings, Sparkles, Target,
   X, Zap,
 } from 'lucide-react'
 
 const navigation = [
   { label: 'Dashboard', icon: LayoutDashboard },
   { label: 'DSA Tracker', icon: Code2 },
+  { label: 'DSA Analytics', icon: BarChart3 },
+  { label: 'AI Assistant', icon: Sparkles },
+  { label: 'Coding Profiles', icon: Link2 },
   { label: 'Skills', icon: Zap },
   { label: 'Learning Roadmap', icon: Target },
+  { label: 'Job Discovery', icon: Compass },
   { label: 'Applications', icon: BriefcaseBusiness },
   { label: 'Mock Interviews', icon: MessageSquareText },
   { label: 'Resume & Portfolio', icon: FileText },
+  { label: 'Resume Analyzer', icon: FileSearch },
   { label: 'Settings', icon: Settings },
 ]
 
@@ -52,7 +57,7 @@ export function Sidebar({ page, profile, applicationsCount, onNavigate, open, on
   )
 }
 
-export function Topbar({ page, onSearch, search, onMenu, profile, onNavigate }) {
+export function Topbar({ page, onSearch, search, onMenu, profile, onNavigate, onLogout }) {
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
@@ -79,8 +84,30 @@ export function Topbar({ page, onSearch, search, onMenu, profile, onNavigate }) 
             <div className="avatar avatar-small">{profile.name.split(' ').map((part) => part[0]).slice(0, 2).join('')}</div>
             <span>{profile.name.split(' ')[0]}</span><ChevronDown size={15} />
           </button>
-          {profileOpen && <div className="top-popover profile-popover"><strong>{profile.name}</strong><span>{profile.email}</span><button onClick={() => { onNavigate('Settings'); setProfileOpen(false) }}>Account settings</button></div>}
+          {profileOpen && (
+            <div className="top-popover profile-popover">
+              <strong>{profile.name}</strong>
+              <span>{profile.email}</span>
+              <button onClick={() => { onNavigate('Settings'); setProfileOpen(false) }}>Account settings</button>
+              {onLogout && (
+                <button className="popover-logout" onClick={() => { setProfileOpen(false); onLogout() }}>
+                  Sign out
+                </button>
+              )}
+            </div>
+          )}
         </div>
+        {onLogout && (
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Logout"
+            title="Logout"
+            onClick={onLogout}
+          >
+            <LogOut size={17} />
+          </button>
+        )}
       </div>
     </header>
   )

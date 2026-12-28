@@ -17,6 +17,7 @@ import {
   Code2,
   FileText,
   Flame,
+  Link2,
   MoreHorizontal,
   Plus,
   Search,
@@ -445,6 +446,48 @@ export function DashboardPage({
       icon: FileText,
       detail: 'Portfolio update',
       color: 'purple',
+    },
+
+    'coding-profile-synced': {
+      icon: Link2,
+      detail: 'Coding profile',
+      color: 'purple',
+    },
+
+    'dsa-revision-completed': {
+      icon: CheckCircle2,
+      detail: 'Spaced repetition review',
+      color: 'green',
+    },
+
+    'ai-plan-applied': {
+      icon: Sparkles,
+      detail: 'AI Assistant plan',
+      color: 'purple',
+    },
+
+    'resume-analyzed': {
+      icon: FileText,
+      detail: 'Resume Analyzer',
+      color: 'blue',
+    },
+
+    'mock-interview-completed': {
+      icon: BriefcaseBusiness,
+      detail: 'AI Mock Interview',
+      color: 'green',
+    },
+
+    'job-imported': {
+      icon: BriefcaseBusiness,
+      detail: 'Opportunity imported',
+      color: 'purple',
+    },
+
+    'job-tracked': {
+      icon: BriefcaseBusiness,
+      detail: 'Opportunity tracked',
+      color: 'green',
     },
 
   }

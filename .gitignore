@@ -1,9 +1,69 @@
+# Environment & secrets
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*credentials*.json
+*service-account*.json
+secrets.json
+secrets.yaml
+secrets.yml
+
+# Python virtual environments & caches
 .venv/
+venv/
+env/
+backend/.venv/
 __pycache__/
-*.pyc
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Node & generated frontend build files
 node_modules/
 dist/
+build/
+.vite/
+.cache/
+*.tsbuildinfo
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Database dumps & local DB files
+*.sql
+*.dump
+*.bak
+*.sqlite
+*.sqlite3
+*.db
+
+# Uploaded resumes & personal student data
+uploads/
+resumes/
+student_data/
+backend/uploads/
+backend/resumes/
+*.pdf
+
+# Temporary test files & logs
+tmp/
+temp/
+*.tmp
+*.log
+*.swp
+*.orig
+
+# IDE & OS artifacts
 .vscode/
+.idea/
+.DS_Store
+Thumbs.db

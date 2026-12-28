@@ -36,6 +36,7 @@ export function ResumePage({
   token,
   notify,
   recordActivity,
+  onNavigate,
 }) {
 
   const [portfolio, setPortfolio] = useState({
@@ -640,6 +641,15 @@ export function ResumePage({
         eyebrow="CAREER PROFILE"
         title="Resume & Portfolio"
         description="Showcase your skills, projects and achievements."
+        action={
+          <Button
+            variant="secondary"
+            icon={FileText}
+            onClick={() => onNavigate?.('Resume Analyzer')}
+          >
+            Analyze resume
+          </Button>
+        }
       />
 
 

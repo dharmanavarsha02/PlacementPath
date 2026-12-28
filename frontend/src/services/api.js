@@ -25,9 +25,11 @@ export async function apiRequest(path, options = {}) {
     )
   }
 
+  const timeoutMs = options.timeoutMs ?? 10000
+
   const timeoutId = window.setTimeout(
     () => controller.abort(),
-    10000
+    timeoutMs
   )
 
   let response
@@ -75,11 +77,17 @@ export async function apiRequest(path, options = {}) {
         ? payload.detail
         : null
 
-    throw new Error(
-      typeof detail === 'string'
-        ? detail
-        : `API request failed with status ${response.status}`
-    )
+    let message = `API request failed with status ${response.status}`
+    if (typeof detail === 'string') {
+      message = detail
+    } else if (Array.isArray(detail) && detail.length > 0) {
+      const first = detail[0]
+      if (first && typeof first === 'object' && typeof first.msg === 'string') {
+        message = first.msg.replace(/^Value error,\s*/i, '')
+      }
+    }
+
+    throw new Error(message)
   }
 
   return payload
@@ -825,4 +833,561 @@ export async function createActivity(token, data) {
     body: JSON.stringify(data),
   })
 }
+// ==========================================
+// GOOGLE OAUTH API
+// ==========================================
+
+// Start Google authentication
+
+export function loginWithGoogle() {
+
+  window.location.assign(
+    `${API_BASE_URL}/auth/google/login`
+  )
+
+}
+
+
+// Exchange temporary OAuth code for JWT
+
+export async function exchangeOAuthCode(code) {
+
+  return apiRequest('/auth/oauth/exchange', {
+
+    method: 'POST',
+
+    credentials: 'include',
+
+    headers: {
+      'Content-Type': 'application/json',
+    },
+
+    body: JSON.stringify({
+      code: code,
+    }),
+
+  })
+
+}
+
+
+// ==========================================
+// CONNECTED CODING PROFILES API
+// ==========================================
+
+export async function getCodingProfiles(token) {
+  return apiRequest('/coding-profiles/', {
+    method: 'GET',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  })
+}
+
+
+export async function getCodingProfilesSummary(token) {
+  return apiRequest('/coding-profiles/summary', {
+    method: 'GET',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  })
+}
+
+
+export async function connectCodingProfile(token, payload) {
+  return apiRequest('/coding-profiles/connect', {
+    method: 'POST',
+    timeoutMs: 20000,
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  })
+}
+
+
+export async function syncCodingProfile(token, profileId) {
+  return apiRequest(`/coding-profiles/${profileId}/sync`, {
+    method: 'POST',
+    timeoutMs: 20000,
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  })
+}
+
+
+export async function updateCodingProfile(token, profileId, payload) {
+  return apiRequest(`/coding-profiles/${profileId}`, {
+    method: 'PATCH',
+    timeoutMs: 20000,
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  })
+}
+
+
+export async function disconnectCodingProfile(token, profileId) {
+  return apiRequest(`/coding-profiles/${profileId}`, {
+    method: 'DELETE',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  })
+}
+
+
+// ==========================================
+// INTELLIGENT DSA ANALYTICS API
+// ==========================================
+
+export async function getDsaAnalyticsOverview(token) {
+  return apiRequest('/dsa/analytics/overview', {
+    method: 'GET',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  })
+}
+
+
+export async function getDsaTargets(token) {
+  return apiRequest('/dsa/analytics/targets', {
+    method: 'GET',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  })
+}
+
+
+export async function updateDsaTargets(token, payload) {
+  return apiRequest('/dsa/analytics/targets', {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  })
+}
+
+
+export async function logDsaRevision(token, problemId, payload) {
+  return apiRequest(`/dsa/analytics/revisions/${problemId}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  })
+}
+
+
+// ==========================================
+// AI PLACEMENT PREPARATION ASSISTANT API
+// ==========================================
+
+export async function getAssistantOverview(token) {
+  return apiRequest('/assistant/overview', {
+    method: 'GET',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  })
+}
+
+
+export async function generateDailyStudyPlan(token, payload) {
+  return apiRequest('/assistant/daily-plan', {
+    method: 'POST',
+    timeoutMs: 20000,
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  })
+}
+
+
+export async function applyDailyStudyPlan(token, tasks) {
+  return apiRequest('/assistant/daily-plan/apply', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ tasks }),
+  })
+}
+
+
+export async function getSkillGapAnalysis(token, role = null) {
+  const query = role ? `?role=${encodeURIComponent(role)}` : ''
+  return apiRequest(`/assistant/skill-gaps${query}`, {
+    method: 'GET',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  })
+}
+
+
+export async function generateDynamicRoadmap(token, payload) {
+  return apiRequest('/assistant/roadmap/generate', {
+    method: 'POST',
+    timeoutMs: 20000,
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  })
+}
+
+
+export async function applyDynamicRoadmap(token, milestones) {
+  return apiRequest('/assistant/roadmap/apply', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ milestones }),
+  })
+}
+
+
+export async function getIntelligentDsaRecommendations(token) {
+  return apiRequest('/assistant/dsa-recommendations', {
+    method: 'GET',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  })
+}
+
+
+export async function getChatSessions(token) {
+  return apiRequest('/assistant/chat/sessions', {
+    method: 'GET',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  })
+}
+
+
+export async function getChatSessionDetail(token, sessionId) {
+  return apiRequest(`/assistant/chat/sessions/${sessionId}`, {
+    method: 'GET',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  })
+}
+
+
+export async function sendAssistantChat(token, payload) {
+  return apiRequest('/assistant/chat', {
+    method: 'POST',
+    timeoutMs: 25000,
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  })
+}
+
+
+export async function deleteChatSession(token, sessionId) {
+  return apiRequest(`/assistant/chat/sessions/${sessionId}`, {
+    method: 'DELETE',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  })
+}
+
+
+// ==========================================
+// SMART RESUME ANALYZER API
+// ==========================================
+
+export async function getResumeAnalyzerStatus(token) {
+  return apiRequest('/resume-analyzer/status', {
+    method: 'GET',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  })
+}
+
+
+export async function analyzeResume(token, payload) {
+  return apiRequest('/resume-analyzer/analyze', {
+    method: 'POST',
+    timeoutMs: 25000,
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  })
+}
+
+
+export async function getResumeAnalysisDetail(token, analysisId) {
+  return apiRequest(`/resume-analyzer/${analysisId}`, {
+    method: 'GET',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  })
+}
+
+
+export async function compareResumeVersions(token, baseId, targetId) {
+  return apiRequest(
+    `/resume-analyzer/compare?base_id=${encodeURIComponent(baseId)}&target_id=${encodeURIComponent(targetId)}`,
+    {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    }
+  )
+}
+
+
+export async function deleteResumeAnalysis(token, analysisId) {
+  return apiRequest(`/resume-analyzer/${analysisId}`, {
+    method: 'DELETE',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  })
+}
+
+
+export async function applyResumeMissingSkill(token, skillName) {
+  return apiRequest('/resume-analyzer/apply-skill', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ skill_name: skillName }),
+  })
+}
+
+
+export async function applyResumeLearningTask(token, payload) {
+  return apiRequest('/resume-analyzer/apply-roadmap-task', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  })
+}
+
+
+// ==========================================
+// AI INTERVIEW PREPARATION API (PHASE 5)
+// ==========================================
+
+export async function getInterviewAnalytics(token) {
+  return apiRequest('/interviews/ai/analytics', {
+    method: 'GET',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  })
+}
+
+
+export async function getInterviewCatalog(token, category = null) {
+  const query = category ? `?category=${encodeURIComponent(category)}` : ''
+  return apiRequest(`/interviews/ai/catalog${query}`, {
+    method: 'GET',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  })
+}
+
+
+export async function createMockInterviewSession(token, payload) {
+  return apiRequest('/interviews/ai/sessions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  })
+}
+
+
+export async function getMockInterviewSession(token, sessionId) {
+  return apiRequest(`/interviews/ai/sessions/${sessionId}`, {
+    method: 'GET',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  })
+}
+
+
+export async function submitMockInterviewAnswer(token, sessionId, answerId, userAnswer) {
+  return apiRequest(`/interviews/ai/sessions/${sessionId}/answers/${answerId}`, {
+    method: 'POST',
+    timeoutMs: 25000,
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ user_answer: userAnswer }),
+  })
+}
+
+
+export async function completeMockInterviewSession(token, sessionId) {
+  return apiRequest(`/interviews/ai/sessions/${sessionId}/complete`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  })
+}
+
+
+export async function deleteMockInterviewSession(token, sessionId) {
+  return apiRequest(`/interviews/ai/sessions/${sessionId}`, {
+    method: 'DELETE',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  })
+}
+
+
+// ==========================================
+// JOB & INTERNSHIP DISCOVERY API (PHASE 6)
+// ==========================================
+
+export async function discoverJobs(token, filters = {}) {
+  const params = new URLSearchParams()
+  Object.entries(filters).forEach(([key, value]) => {
+    if (value === undefined || value === null || value === '' || value === false || value === 'All') {
+      return
+    }
+    params.set(key, String(value))
+  })
+  const query = params.toString() ? `?${params.toString()}` : ''
+  return apiRequest(`/jobs/discover${query}`, {
+    method: 'GET',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  })
+}
+
+
+export async function syncPublicJobFeeds(token) {
+  return apiRequest('/jobs/sync', {
+    method: 'POST',
+    timeoutMs: 30000,
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  })
+}
+
+
+export async function importJobOpportunity(token, payload) {
+  return apiRequest('/jobs/import', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  })
+}
+
+
+export async function deleteManualJobOpportunity(token, opportunityId) {
+  return apiRequest(`/jobs/${opportunityId}`, {
+    method: 'DELETE',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  })
+}
+
+
+export async function saveJobOpportunity(token, opportunityId) {
+  return apiRequest(`/jobs/${opportunityId}/save`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  })
+}
+
+
+export async function unsaveJobOpportunity(token, opportunityId) {
+  return apiRequest(`/jobs/${opportunityId}/save`, {
+    method: 'DELETE',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  })
+}
+
+
+export async function trackJobInApplications(token, opportunityId) {
+  return apiRequest(`/jobs/${opportunityId}/track-application`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  })
+}
+
+
+export async function applyJobMissingSkill(token, skillName) {
+  return apiRequest('/jobs/apply-skill', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ skill_name: skillName }),
+  })
+}
+
+
+export async function applyJobLearningTask(token, payload) {
+  return apiRequest('/jobs/apply-roadmap-task', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  })
+}
+
 
