@@ -100,7 +100,7 @@ logger = logging.getLogger("placementpath.api")
 
 app = FastAPI(
     title="PlacementPath API",
-    version="1.2.0",
+    version="2.0.0",
     docs_url=None if IS_PRODUCTION else "/docs",
     redoc_url=None if IS_PRODUCTION else "/redoc",
 )

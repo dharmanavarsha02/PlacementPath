@@ -2,9 +2,9 @@ name: PlacementPath CI
 
 on:
   push:
-    branches: [main, development/v1.1]
+    branches: [main, development/v1.1, restructure/v2.0]
   pull_request:
-    branches: [main, development/v1.1]
+    branches: [main, development/v1.1, restructure/v2.0]
 
 jobs:
   backend-tests:

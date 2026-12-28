@@ -36,7 +36,9 @@
   color: #5346c9;
 }
 
-.hub-tab-btn.active {
+.hub-tab-btn.active,
+.hub-tab-btn.active:hover,
+.hub-tab-btn.active:focus-visible {
   background: #6256d6;
   color: #ffffff;
   box-shadow: 0 3px 8px rgba(98, 86, 214, 0.24);

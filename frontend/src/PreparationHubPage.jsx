@@ -801,7 +801,7 @@ export function PreparationHubPage({
           </aside>
 
           {/* RIGHT: ACTIVE TOPIC LEARNING & PRACTICE STUDIO */}
-          <main className="prep-detail-col">
+          <section className="prep-detail-col" aria-label="Topic detail">
             {/* TOPIC HEADER CARD */}
             <section className="panel prep-topic-hero">
               <div className="prep-topic-hero-top">
@@ -1236,7 +1236,7 @@ export function PreparationHubPage({
                 )}
               </section>
             )}
-          </main>
+          </section>
         </div>
       ) : null}
 
